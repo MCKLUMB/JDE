@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crônicas do Reino — Teste Rápido (GitHub Pages)</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-crest" aria-hidden="true">⚔</span>
+        <div>
+          <h1>Crônicas do Reino</h1>
+          <span class="subtitle">Protótipo Simplificado • Zero Build</span>
+        </div>
+      </div>
+
+      <div class="turn-pill" id="turnIndicator">Turno 1 • Jogador</div>
+
+      <nav class="top-actions" aria-label="Menu principal">
+        <button id="btnCharacter" class="btn" type="button">Personagem</button>
+        <button id="btnInventory" class="btn" type="button">Inventário 4×5</button>
+        <button id="btnTests" class="btn" type="button">Testes</button>
+        <button id="btnSave" class="btn" type="button" title="Salvar no navegador">Salvar</button>
+        <button id="btnLoad" class="btn" type="button" title="Carregar save do navegador">Carregar</button>
+        <button id="btnReset" class="btn btn-ghost" type="button">Reiniciar</button>
+      </nav>
+    </header>
+
+    <main class="workspace">
+      <section class="board-stage">
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="battleCanvas" width="960" height="640"></canvas>
+          <div class="hover-badge" id="hoverBadge">Passe o mouse no mapa</div>
+          <div class="banner-overlay hidden" id="endBanner">
+            <div class="banner-card">
+              <h2 id="endTitle">Vitória!</h2>
+              <p id="endText">A guarnição caiu.</p>
+              <button id="btnBannerReset" class="btn btn-primary" type="button">Jogar Novamente</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-bar">
+          <span><i class="dot dot-front"></i> Escudeiro</span>
+          <span><i class="dot dot-melee"></i> Espadachim</span>
+          <span><i class="dot dot-ranged"></i> Arqueiro</span>
+          <span><i class="dot dot-hero"></i> Herói</span>
+          <span><i class="dot dot-enemy"></i> Inimigo</span>
+          <span class="sep">|</span>
+          <span><i class="box box-ok"></i> Cabe</span>
+          <span><i class="box box-fit"></i> Auto-comprime</span>
+          <span><i class="box box-bad"></i> Bloqueado</span>
+        </div>
+      </section>
+
+      <aside class="sidebar">
+        <section class="card">
+          <h2>Esquadrões</h2>
+          <div id="squadList" class="squad-list"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2>Comando</h2>
+            <span id="selectedBadge" class="tag">—</span>
+          </div>
+
+          <div class="stats-grid" id="selectedStats"></div>
+
+          <div class="formations-block">
+            <div class="mini-label">Formações (20 vagas)</div>
+            <div class="formation-buttons" id="formationButtons">
+              <button class="btn-chip" data-form="DOUBLE_RANK" type="button" title="Duas Linhas 10×2">2 Linhas</button>
+              <button class="btn-chip" data-form="LINE" type="button" title="Fileira 20×1">Fileira</button>
+              <button class="btn-chip" data-form="BLOCK" type="button" title="Bloco 5×4">Bloco</button>
+              <button class="btn-chip" data-form="COLUMN" type="button" title="Coluna 2×10">Coluna</button>
+              <button class="btn-chip" data-form="SINGLE_FILE" type="button" title="Fila Única 1×20">Fila 1×20</button>
+              <button class="btn-chip" data-form="WEDGE" type="button" title="Triângulo/Cunha">Cunha</button>
+            </div>
+          </div>
+
+          <div class="cmd-row">
+            <button id="btnRotate" class="btn" type="button" title="Tecla R">Girar (R)</button>
+            <button id="btnToggleScatter" class="btn btn-accent" type="button" title="Tecla D">Dispersar (D)</button>
+          </div>
+
+          <button id="btnEndTurn" class="btn btn-primary btn-block" type="button">Próximo Turno →</button>
+          <p class="hint">
+            Clique no <strong>chão/portão</strong> para mover ou em um <strong>inimigo</strong> para atacar/atirar.
+            Use <strong>Dispersar</strong> dentro do castelo.
+          </p>
+        </section>
+
+        <section class="card log-card">
+          <h2>Registro de Batalha</h2>
+          <div id="battleLog" class="battle-log"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal: Inventário 4x5 do Sargento -->
+  <div class="modal-backdrop hidden" id="inventoryModal" role="dialog" aria-modal="true" aria-labelledby="invTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="invTitle">Inventário do Sargento (4×5)</h2>
+        <button class="btn-close" data-close="inventoryModal" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="tab-row" id="invSquadTabs"></div>
+        <div class="inv-summary" id="invSummary"></div>
+        <div class="inv-layout">
+          <div>
+            <div class="mini-label">Grade de 20 vagas (Linha de frente no topo)</div>
+            <div class="inv-grid-20" id="invGrid20"></div>
+          </div>
+          <div class="inv-transfer">
+            <div class="mini-label">Transferir com a Reserva</div>
+            <div id="invReserveList" class="reserve-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Ficha de Personagem RPG -->
+  <div class="modal-backdrop hidden" id="characterModal" role="dialog" aria-modal="true" aria-labelledby="charTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="charTitle">Personagem (RPG)</h2>
+        <button class="btn-close" data-close="characterModal" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body char-grid">
+        <div class="char-col">
+          <label class="field">
+            <span>Nome do Comandante</span>
+            <input id="charName" type="text" maxlength="24" />
+          </label>
+          <label class="field">
+            <span>Reino (muda a cor das tropas no mapa)</span>
+            <select id="charKingdom"></select>
+          </label>
+          <label class="field">
+            <span>Traço</span>
+            <select id="charTrait"></select>
+          </label>
+
+          <div class="equip-box">
+            <div class="mini-label">Equipamentos</div>
+            <label class="field-inline"><span>Arma</span><select id="eqWeapon"></select></label>
+            <label class="field-inline"><span>Armadura</span><select id="eqArmor"></select></label>
+            <label class="field-inline"><span>Escudo</span><select id="eqShield"></select></label>
+            <label class="field-inline"><span>Montaria</span><select id="eqMount"></select></label>
+          </div>
+        </div>
+
+        <div class="char-col">
+          <div class="card-head">
+            <div class="mini-label">Atributos Base</div>
+            <span class="tag" id="attrPointsBadge">Pontos: 0</span>
+          </div>
+          <div id="attrList" class="attr-list"></div>
+
+          <div class="derived-box">
+            <div class="mini-label">Status Derivados</div>
+            <div id="derivedStats" class="stats-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Testes do Core -->
+  <div class="modal-backdrop hidden" id="testsModal" role="dialog" aria-modal="true" aria-labelledby="testsTitle">
+    <div class="modal modal-sm">
+      <div class="modal-head">
+        <h2 id="testsTitle">Diagnóstico do Core (Formações)</h2>
+        <button class="btn-close" data-close="testsModal" type="button" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="hint">
+          Validação direta no navegador (sem precisar instalar Node.js nem Vitest).
+        </p>
+        <div id="testsOutput" class="tests-output"></div>
+        <div class="cmd-row" style="margin-top: 12px;">
+          <button id="btnRunTestsAgain" class="btn btn-primary" type="button">Rodar Novamente</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ordem fixa de scripts clássicos: funciona no GitHub Pages E abrindo index.html direto -->
+  <script src="./js/data.js" defer></script>
+  <script src="./js/formations.js" defer></script>
+  <script src="./js/net.js" defer></script>
+  <script src="./js/game.js" defer></script>
+</body>
+</html>
