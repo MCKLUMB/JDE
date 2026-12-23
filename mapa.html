@@ -591,6 +591,10 @@
         document.getElementById('inputSeed').value = String(Math.floor(Math.random() * 99999999) + 1);
         rebuildWorld(false);
       });
+      const urlSeed = new URLSearchParams(window.location.search).get('seed');
+if (urlSeed && Number(urlSeed) > 0) {
+  document.getElementById('inputSeed').value = String(Number(urlSeed) >>> 0);
+}
       document.getElementById('selectSize').addEventListener('change', () => rebuildWorld(true));
       document.getElementById('inputKingdoms').addEventListener('change', () => rebuildWorld(false));
       document.getElementById('inputRivers').addEventListener('change', () => rebuildWorld(false));
