@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crônicas do Reino — Criar Partida, Lobby e Personagem</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #14110e;
+      --surface: #201b16;
+      --surface-2: #2b231c;
+      --surface-3: #17130f;
+      --border: #43372b;
+      --text: #efe6d5;
+      --muted: #b0a28c;
+      --gold: #d4a44d;
+      --gold-dim: #9e752c;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --danger: #f87171;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top, #241d17 0%, var(--bg) 65%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .hidden { display: none !important; }
+    .container { width: 100%; max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .stack-12 { display: flex; flex-direction: column; gap: 12px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+    }
+    .brand h1 { font-family: Georgia, serif; font-size: 1.2rem; color: var(--gold); }
+    .brand span { font-size: 0.78rem; color: var(--muted); }
+    .top-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+    }
+    .badge.ok { border-color: #1f7a59; color: var(--ok); }
+    .badge.warn { border-color: #9e752c; color: var(--warn); }
+    .badge.host { border-color: var(--gold); color: var(--gold); }
+    .badge.bot { border-color: #5b4d6e; color: #c4b5fd; }
+
+    .btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 8px 12px; font-size: 0.85rem; cursor: pointer;
+      text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--gold-dim); background: #362c22; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(180deg, #c2913a 0%, #8e6520 100%);
+      border-color: var(--gold); color: #16110b; font-weight: 700;
+    }
+    .btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, #d4a44d 0%, #9f7327 100%); }
+    .btn-danger { border-color: #7f2f2f; color: var(--danger); }
+    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 16px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .card h2 { font-family: Georgia, serif; font-size: 1.05rem; color: var(--gold); }
+    .card h3 { font-family: Georgia, serif; font-size: 0.94rem; color: var(--gold); }
+    .note { font-size: 0.78rem; color: var(--muted); line-height: 1.4; }
+    .resume-box {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      background: #2a231c; border: 1px solid var(--gold-dim); border-radius: 8px; padding: 10px;
+    }
+    .error-banner {
+      background: rgba(127, 29, 29, 0.45); border: 1px solid #b91c1c; color: #fecaca;
+      border-radius: 8px; padding: 9px 12px; font-size: 0.84rem;
+    }
+    .toast {
+      position: fixed; right: 16px; bottom: 16px; z-index: 50;
+      background: #1b2d24; border: 1px solid var(--ok); color: #d1fae5;
+      border-radius: 8px; padding: 9px 14px; font-size: 0.84rem; box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; font-size: 0.8rem; color: var(--muted); }
+    .row { display: flex; gap: 6px; align-items: center; }
+    .row > input { flex: 1; }
+    input[type="text"], input[type="number"], input[type="password"] {
+      background: var(--surface-3); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 9px 10px; font-size: 0.92rem; width: 100%;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, input[type="password"]:focus {
+      outline: none; border-color: var(--gold);
+    }
+    .code-input {
+      text-transform: uppercase; letter-spacing: 0.2em; font-weight: 700; text-align: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 1.15rem !important;
+    }
+
+    .room-code-box {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: linear-gradient(135deg, #2a2117 0%, #1d1711 100%);
+      border: 1px solid var(--gold-dim); border-radius: 10px; padding: 14px 16px;
+    }
+    .room-code-value {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 2rem; font-weight: 800; letter-spacing: 0.22em; color: var(--gold);
+    }
+    .slots-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .slot {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      min-height: 66px;
+    }
+    .slot.empty { border-style: dashed; opacity: 0.65; justify-content: center; color: var(--muted); font-size: 0.85rem; }
+    .slot-meta { display: flex; flex-direction: column; gap: 4px; }
+    .slot-name { font-weight: 700; font-size: 0.94rem; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .lobby-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+
+    .creator-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 12px; align-items: start; }
+    .sticky-sheet { position: sticky; top: 12px; }
+    .progress-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .kingdom-grid, .kit-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .trait-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .option-card {
+      text-align: left; background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px; cursor: pointer; color: var(--text);
+      display: flex; flex-direction: column; gap: 4px; transition: border-color 0.15s, background 0.15s;
+    }
+    .option-card:hover { border-color: var(--gold-dim); }
+    .option-card.selected { border-color: var(--gold); background: #35291c; box-shadow: inset 0 0 0 1px var(--gold); }
+    .option-card strong { font-size: 0.86rem; display: flex; align-items: center; gap: 6px; }
+    .option-card small { font-size: 0.74rem; color: var(--muted); line-height: 1.3; }
+    .pro { color: var(--ok); font-size: 0.73rem; }
+    .con { color: var(--danger); font-size: 0.73rem; }
+    .swatch { width: 11px; height: 11px; border-radius: 50%; display: inline-block; border: 1px solid #000; flex-shrink: 0; }
+
+    .attr-list { display: flex; flex-direction: column; gap: 7px; }
+    .attr-row {
+      display: grid; grid-template-columns: 1fr auto 42px auto; gap: 8px; align-items: center;
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    .attr-row small { display: block; color: var(--muted); font-size: 0.72rem; }
+    .attr-val { text-align: center; font-weight: 800; font-size: 1.05rem; color: var(--gold); }
+    .attr-bar { height: 4px; background: #14110e; border-radius: 99px; margin-top: 4px; overflow: hidden; }
+    .attr-bar > i { display: block; height: 100%; background: var(--gold); }
+
+    .sheet-banner {
+      border-radius: 8px; padding: 12px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .derived-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .stat-box {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 7px;
+      padding: 8px; text-align: center;
+    }
+    .stat-box small { display: block; font-size: 0.7rem; color: var(--muted); }
+    .stat-box strong { font-size: 1.05rem; color: var(--text); }
+    .slot-list { display: flex; flex-direction: column; gap: 4px; font-size: 0.78rem; }
+    .slot-list-row { display: flex; justify-content: space-between; border-bottom: 1px dashed #352b22; padding-bottom: 3px; }
+    .slot-list-row span { color: var(--muted); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); z-index: 40;
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-card { width: 100%; max-width: 480px; }
+
+    .roster-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .roster-card {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+
+    @media (max-width: 920px) {
+      .creator-layout { grid-template-columns: 1fr; }
+      .sticky-sheet { position: static; }
+      .kingdom-grid, .kit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .grid-2, .slots-grid, .trait-grid, .roster-grid, .kingdom-grid, .kit-grid { grid-template-columns: 1fr; }
+      .room-code-value { font-size: 1.6rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand">
+        <h1>Crônicas do Reino — Partida &amp; Personagem</h1>
+        <span>Criar Partida • Código • Lobby (1–4) • Criação de Personagem</span>
+      </div>
+      <nav class="top-actions">
+        <span id="modeBadge" class="badge warn">Local Multi-Aba</span>
+        <button id="btnOpenSupa" class="btn btn-sm" type="button">Configurar Supabase</button>
+        <a class="btn btn-sm" href="./mapa.html">Mapa Mundial</a>
+        <a class="btn btn-sm" href="./index.html">Batalha Tática</a>
+      </nav>
+    </header>
+
+    <div id="errorBanner" class="error-banner hidden" role="alert"></div>
+
+    <!-- 1. MENU INICIAL -->
+    <section id="viewMenu" class="card">
+      <div>
+        <h2>Entrar em Campo</h2>
+        <p class="note">Escolha seu nome de comandante e crie uma sala (gera código de 6 caracteres) ou entre em uma sala existente.</p>
+      </div>
+
+      <label class="field" style="max-width: 360px;">
+        <span>Seu nome no lobby</span>
+        <input id="inputPlayerName" type="text" maxlength="24" placeholder="Ex.: Matheus" />
+      </label>
+
+      <div id="resumeHint" class="resume-box hidden">
+        <span class="note" style="color:var(--text);">Você tem uma sala ativa nesta aba.</span>
+        <button id="btnResumeRoom" class="btn btn-sm btn-primary" type="button">Voltar para a sala</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="card" style="background:var(--surface-2);">
+          <h3>Criar Nova Partida</h3>
+          <p class="note">Você vira o anfitrião (host), recebe o código da sala e escolhe a seed do mundo antes de iniciar.</p>
+          <label class="field">
+            <span>Seed do mundo (opcional)</span>
+            <div class="row">
+              <input id="inputCreateSeed" type="number" min="1" max="4294967295" value="20261223" />
+              <button id="btnCreateSeedRand" class="btn" type="button" title="Sortear seed">🎲</button>
+            </div>
+          </label>
+          <button id="btnCreateRoom" class="btn btn-primary" type="button">Criar Partida e Gerar Código</button>
+        </div>
+
+        <div class="card" style="background:var(--surface-2);">
+          <h3>Entrar com Código</h3>
+          <p class="note">Cole o código de 6 caracteres enviado pelo anfitrião (ou abra o link <code>#sala=XXXXXX</code>).</p>
+          <label class="field">
+            <span>Código da sala</span>
+            <input id="inputJoinCode" class="code-input" type="text" maxlength="6" placeholder="ABC123" />
+          </label>
+          <button id="btnJoinRoom" class="btn" type="button">Entrar no Lobby</button>
+        </div>
+      </div>
+
+      <p class="note">
+        <strong>Teste rápido agora:</strong> no modo <em>Local Multi-Aba</em>, clique em <em>Criar Partida</em>, copie o link da sala e abra em <strong>outra aba</strong> do mesmo navegador para testar 2 jogadores sincronizados. No modo <em>Supabase</em>, teste com uma janela normal + uma janela anônima.
+      </p>
+    </section>
+
+    <!-- 2. LOBBY -->
+    <section id="viewLobby" class="card hidden">
+      <div class="room-code-box">
+        <div>
+          <span class="note" style="display:block;">CÓDIGO DA SALA</span>
+          <div id="lobbyCode" class="room-code-value">------</div>
+        </div>
+        <div class="top-actions">
+          <button id="btnCopyCode" class="btn btn-sm" type="button">Copiar código</button>
+          <button id="btnCopyLink" class="btn btn-sm" type="button">Copiar link (#sala)</button>
+        </div>
+      </div>
+
+      <div class="row" style="flex-wrap:wrap;justify-content:space-between;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;">
+        <div class="row" style="flex-wrap:wrap;">
+          <span class="note">Seed do mapa:</span>
+          <input id="lobbySeedInput" type="number" min="1" max="4294967295" style="width:140px;padding:6px 8px;" />
+          <button id="btnLobbySeedRand" class="btn btn-sm" type="button">🎲</button>
+        </div>
+        <a id="btnPreviewMap" class="btn btn-sm" href="./mapa.html" target="_blank" rel="noopener">Pré-visualizar Mapa ↗</a>
+      </div>
+
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;">
+        <h3>Jogadores na Sala (<span id="lobbyCount">1</span>/4)</h3>
+        <span id="lobbyStatusText" class="note"></span>
+      </div>
+
+      <div id="lobbySlots" class="slots-grid"></div>
+
+      <div class="lobby-footer">
+        <div class="top-actions">
+          <button id="btnToggleReady" class="btn" type="button">Estou Pronto</button>
+          <button id="btnAddBot" class="btn" type="button">+ Adicionar IA (teste)</button>
+          <button id="btnLeaveLobby" class="btn btn-danger" type="button">Sair da Sala</button>
+        </div>
+        <div class="top-actions">
+          <button id="btnForceStart" class="btn btn-sm hidden" type="button">Forçar início</button>
+          <button id="btnStartMatch" class="btn btn-primary" type="button">Iniciar → Criar Personagem</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. CRIAÇÃO DE PERSONAGEM -->
+    <section id="viewCreator" class="stack-12 hidden">
+      <div class="card" style="padding:12px 14px;">
+        <div class="row" style="flex-wrap:wrap;justify-content:space-between;">
+          <div>
+            <h2>Criação de Personagem</h2>
+            <span class="note">Sala <strong id="creatorRoomCode">------</strong> • Seed <strong id="creatorSeedLabel">-</strong></span>
+          </div>
+          <div class="top-actions">
+            <div id="creatorProgressBar" class="progress-chips"></div>
+            <button id="btnRandomChar" class="btn btn-sm" type="button">🎲 Sortear ficha</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="creator-layout">
+        <div class="stack-12">
+          <div class="card">
+            <h3>1. Identidade &amp; Reino</h3>
+            <label class="field" style="max-width:380px;">
+              <span>Nome do personagem</span>
+              <input id="inputCharName" type="text" maxlength="24" placeholder="Ex.: Sor Matheus" />
+            </label>
+            <div id="kingdomGrid" class="kingdom-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <h3>2. Traços</h3>
+              <span class="note"><strong id="traitCountLabel">0</strong>/2 selecionados</span>
+            </div>
+            <div id="traitGrid" class="trait-grid"></div>
+          </div>
+
+          <div class="card">
+            <div class="row" style="justify-content:space-between;">
+              <h3>3. Atributos Base</h3>
+              <span class="badge host">Pontos livres: <span id="attrPointsLeft">15</span></span>
+            </div>
+            <p class="note">Mínimo 3 e máximo 15 por atributo. Reduzir abaixo de 5 devolve pontos extras.</p>
+            <div id="attrList" class="attr-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>4. Equipamento Inicial</h3>
+            <div id="kitGrid" class="kit-grid"></div>
+          </div>
+        </div>
+
+        <aside class="card sticky-sheet">
+          <div id="sheetBanner" class="sheet-banner">
+            <strong id="sheetCharName" style="font-family:Georgia,serif;font-size:1.1rem;">-</strong>
+            <span id="sheetKingdomName" class="note"></span>
+          </div>
+
+          <h3>Status Derivados (Nível 1)</h3>
+          <div id="sheetDerived" class="derived-grid"></div>
+
+          <h3>Traços Escolhidos</h3>
+          <div id="sheetTraits" class="note">Nenhum traço selecionado.</div>
+
+          <h3>Slots de Equipamento</h3>
+          <div id="sheetSlots" class="slot-list"></div>
+
+          <div id="charErrors" class="error-banner hidden"></div>
+
+          <button id="btnConfirmChar" class="btn btn-primary" type="button">Confirmar Personagem</button>
+          <button id="btnBackToLobbyView" class="btn btn-sm btn-danger" type="button">Sair da Sala</button>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 4. RESUMO / PRONTO PARA ENTRAR -->
+    <section id="viewReady" class="card hidden">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;">
+        <div>
+          <h2>Partida Preparada</h2>
+          <span class="note">Sala <strong id="readyCode">------</strong> • Seed <strong id="readySeed">-</strong></span>
+        </div>
+        <span id="readyBanner" class="badge ok">Todos prontos</span>
+      </div>
+
+      <div id="readyRoster" class="roster-grid"></div>
+
+      <div class="lobby-footer">
+        <div class="top-actions">
+          <button id="btnEditChar" class="btn" type="button">Editar Meu Personagem</button>
+          <button id="btnExportSession" class="btn" type="button">Exportar Sessão (JSON)</button>
+          <button id="btnExitReady" class="btn btn-danger" type="button">Sair para o Menu</button>
+        </div>
+        <div class="top-actions">
+          <a id="btnOpenWorldMap" class="btn btn-primary" href="./mapa.html">Abrir Mapa Mundial →</a>
+          <a id="btnOpenBattle" class="btn" href="./index.html">Ir para Batalha Tática</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- MODAL CONFIG SUPABASE (opcional) -->
+  <div id="supaModal" class="modal-backdrop hidden">
+    <div class="card modal-card">
+      <h3>Configurar Supabase Online (opcional)</h3>
+      <p class="note">Use apenas a <strong>Project URL</strong> (<code>https://...</code>) e a chave pública (<code>anon</code> / <code>publishable</code>). Nunca cole <code>service_role</code>. Fica salvo só no navegador.</p>
+      <label class="field">
+        <span>Project URL</span>
+        <input id="supaUrlInput" type="text" placeholder="https://seu-projeto.supabase.co" />
+      </label>
+      <label class="field">
+        <span>Anon / Publishable Key</span>
+        <input id="supaKeyInput" type="password" placeholder="eyJ..." />
+      </label>
+      <label class="row" style="font-size:0.84rem;cursor:pointer;">
+        <input id="supaModeToggle" type="checkbox" style="width:auto;" />
+        <span>Ativar modo Online via Supabase</span>
+      </label>
+      <div id="supaError" class="error-banner hidden"></div>
+      <div class="lobby-footer">
+        <button id="btnClearSupa" class="btn btn-sm btn-danger" type="button">Usar Local Multi-Aba</button>
+        <div class="top-actions">
+          <button id="btnCloseSupa" class="btn btn-sm" type="button">Cancelar</button>
+          <button id="btnSaveSupa" class="btn btn-sm btn-primary" type="button">Salvar e Recarregar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastMsg" class="toast hidden"></div>
+
+  <script src="./js/lobby-core.js" defer></script>
+  <script src="./js/lobby-transport.js" defer></script>
+  <script defer>
+    window.addEventListener('DOMContentLoaded', async () => {
+      const CORE = window.CDR_LOBBY_CORE;
+      const TR = window.CDR_LOBBY_TRANSPORT;
+
+      const state = {
+        transport: TR.createTransport(),
+        playerId: '',
+        room: null,
+        unsubscribe: null,
+        view: 'MENU',
+        editingChar: false,
+        draft: {
+          name: '',
+          kingdomId: CORE.KINGDOMS[0].id,
+          traitIds: [],
+          attrs: CORE.defaultAttrs(),
+          kitId: CORE.STARTER_KITS[0].id,
+        },
+        draftInitializedForRoom: '',
+      };
+
+      const el = (id) => document.getElementById(id);
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const node = el('toastMsg');
+        node.textContent = msg;
+        node.classList.remove('hidden');
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => node.classList.add('hidden'), 2600);
+      }
+
+      function showError(msg) {
+        const node = el('errorBanner');
+        if (!msg) {
+          node.classList.add('hidden');
+          node.textContent = '';
+          return;
+        }
+        node.textContent = msg;
+        node.classList.remove('hidden');
+      }
+
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast('Copiado!');
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast('Copiado!');
+        }
+      }
+
+      function updateModeBadge() {
+        const b = el('modeBadge');
+        b.textContent = state.transport.label;
+        b.className = 'badge ' + (state.transport.mode === 'SUPABASE' ? 'ok' : 'warn');
+      }
+
+      function syncHash(code) {
+        const target = code ? `#sala=${CORE.normalizeCode(code)}` : '';
+        if (window.location.hash !== target) {
+          history.replaceState(null, '', window.location.pathname + window.location.search + target);
+        }
+      }
+
+      function showView(viewName) {
+        state.view = viewName;
+        el('viewMenu').classList.toggle('hidden', viewName !== 'MENU');
+        el('viewLobby').classList.toggle('hidden', viewName !== 'LOBBY');
+        el('viewCreator').classList.toggle('hidden', viewName !== 'CREATOR');
+        el('viewReady').classList.toggle('hidden', viewName !== 'READY');
+      }
+
+      function getCurrentPlayer() {
+        if (!state.room) return null;
+        return state.room.players.find((p) => p.id === state.playerId) || null;
+      }
+
+      function persistActiveSession() {
+        if (!state.room) return;
+        const me = getCurrentPlayer();
+        TR.saveActiveSession({
+          version: 1,
+          mode: state.transport.mode,
+          roomCode: state.room.code,
+          seed: state.room.seed,
+          status: state.room.status,
+          playerId: state.playerId,
+          myCharacter: me ? me.character : null,
+          players: state.room.players.map((p) => ({
+            id: p.id,
+            name: p.name,
+            isBot: p.isBot,
+            characterReady: p.characterReady,
+            character: p.character,
+          })),
+          savedAt: new Date().toISOString(),
+        });
+      }
+
+      function initDraftIfNeeded() {
+        if (!state.room || state.draftInitializedForRoom === state.room.code) return;
+        const me = getCurrentPlayer();
+        if (me && me.character) {
+          state.draft = {
+            name: me.character.name,
+            kingdomId: me.character.kingdomId,
+            traitIds: me.character.traitIds.slice(),
+            attrs: Object.assign({}, me.character.attrs),
+            kitId: me.character.kitId,
+          };
+        } else {
+          state.draft = {
+            name: me ? me.name : (el('inputPlayerName').value || 'Comandante'),
+            kingdomId: CORE.KINGDOMS[0].id,
+            traitIds: [],
+            attrs: CORE.defaultAttrs(),
+            kitId: CORE.STARTER_KITS[0].id,
+          };
+        }
+        el('inputCharName').value = state.draft.name;
+        state.draftInitializedForRoom = state.room.code;
+      }
+
+      function applyRoomUpdate(room) {
+        if (!room) {
+          if (state.unsubscribe) { state.unsubscribe(); state.unsubscribe = null; }
+          state.room = null;
+          state.draftInitializedForRoom = '';
+          TR.setActiveRoomCode('');
+          syncHash('');
+          showView('MENU');
+          showError('A sala foi encerrada ou não existe mais.');
+          return;
+        }
+        state.room = room;
+        syncHash(room.code);
+        persistActiveSession();
+
+        const me = getCurrentPlayer();
+        if (!me) {
+          showView('MENU');
+          return;
+        }
+
+        if (room.status === 'LOBBY') {
+          state.editingChar = false;
+          renderLobby();
+          showView('LOBBY');
+        } else if (room.status === 'CHARACTER_CREATION') {
+          initDraftIfNeeded();
+          if (me.characterReady && !state.editingChar) {
+            renderReady();
+            showView('READY');
+          } else {
+            renderCreator();
+            showView('CREATOR');
+          }
+        } else {
+          if (state.editingChar) {
+            initDraftIfNeeded();
+            renderCreator();
+            showView('CREATOR');
+          } else {
+            renderReady();
+            showView('READY');
+          }
+        }
+      }
+
+      function attachRoom(room) {
+        if (state.unsubscribe) { state.unsubscribe(); state.unsubscribe = null; }
+        state.room = room;
+        state.unsubscribe = state.transport.subscribe(room.code, (updated) => {
+          applyRoomUpdate(updated);
+        });
+        applyRoomUpdate(room);
+      }
+
+      function renderLobby() {
+        const room = state.room;
+        if (!room) return;
+        const isHost = room.hostPlayerId === state.playerId;
+        const me = getCurrentPlayer();
+
+        el('lobbyCode').textContent = room.code;
+        el('lobbyCount').textContent = String(room.players.length);
+        el('lobbySeedInput').value = String(room.seed);
+        el('lobbySeedInput').disabled = !isHost;
+        el('btnLobbySeedRand').disabled = !isHost;
+        el('btnPreviewMap').href = `./mapa.html?seed=${encodeURIComponent(room.seed)}`;
+
+        const slotsHtml = [];
+        for (let i = 0; i < room.maxPlayers; i++) {
+          const p = room.players[i];
+          if (!p) {
+            slotsHtml.push(`<div class="slot empty">Vaga ${i + 1} aberta</div>`);
+            continue;
+          }
+          const tags = [];
+          if (p.id === room.hostPlayerId) tags.push('<span class="badge host">HOST</span>');
+          if (p.id === state.playerId) tags.push('<span class="badge">VOCÊ</span>');
+          if (p.isBot) tags.push('<span class="badge bot">IA</span>');
+          const statusTag = p.ready
+            ? '<span class="badge ok">Pronto ✓</span>'
+            : '<span class="badge warn">Aguardando</span>';
+          const canKick = isHost && p.isBot;
+
+          slotsHtml.push(`
+            <div class="slot">
+              <div class="slot-meta">
+                <div class="slot-name">${esc(p.name)} ${tags.join('')}</div>
+                <div>${statusTag}</div>
+              </div>
+              ${canKick ? `<button class="btn btn-sm btn-danger" data-kick="${esc(p.id)}" type="button">Remover</button>` : ''}
+            </div>
+          `);
+        }
+        el('lobbySlots').innerHTML = slotsHtml.join('');
+
+        el('lobbySlots').querySelectorAll('[data-kick]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            try {
+              showError('');
+              const updated = await state.transport.mutateRoom(room.code, {
+                type: 'REMOVE_PLAYER',
+                playerId: btn.dataset.kick,
+              });
+              applyRoomUpdate(updated);
+            } catch (err) { showError(err.message); }
+          });
+        });
+
+        el('btnToggleReady').textContent = me && me.ready ? 'Cancelar Pronto' : 'Estou Pronto';
+        el('btnToggleReady').classList.toggle('hidden', isHost);
+        el('btnAddBot').classList.toggle('hidden', !isHost);
+        el('btnAddBot').disabled = room.players.length >= room.maxPlayers;
+
+        const check = CORE.canStartMatch(room, state.playerId);
+        el('btnStartMatch').classList.toggle('hidden', !isHost);
+        el('btnStartMatch').disabled = !check.ok;
+        el('btnForceStart').classList.toggle('hidden', !(isHost && !check.ok && check.unreadyNames.length > 0));
+        el('lobbyStatusText').textContent = check.ok ? 'Pronto para iniciar!' : check.reason;
+      }
+
+      function renderCreator() {
+        const room = state.room;
+        if (!room) return;
+
+        el('creatorRoomCode').textContent = room.code;
+        el('creatorSeedLabel').textContent = String(room.seed);
+        el('creatorProgressBar').innerHTML = room.players.map((p) => `
+          <span class="badge ${p.characterReady ? 'ok' : 'warn'}">${esc(p.name)} ${p.characterReady ? '✓' : '…'}</span>
+        `).join('');
+
+        el('kingdomGrid').innerHTML = CORE.KINGDOMS.map((k) => `
+          <button class="option-card ${state.draft.kingdomId === k.id ? 'selected' : ''}" data-kingdom="${k.id}" type="button">
+            <strong><i class="swatch" style="background:${k.hex}"></i>${esc(k.name)}</strong>
+            <span class="pro">${esc(k.summary)}</span>
+            <small>${esc(k.desc)}</small>
+          </button>
+        `).join('');
+        el('kingdomGrid').querySelectorAll('[data-kingdom]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.draft.kingdomId = btn.dataset.kingdom;
+            renderCreator();
+          });
+        });
+
+        el('traitCountLabel').textContent = String(state.draft.traitIds.length);
+        el('traitGrid').innerHTML = CORE.TRAITS.map((t) => {
+          const sel = state.draft.traitIds.indexOf(t.id) !== -1;
+          return `
+            <button class="option-card ${sel ? 'selected' : ''}" data-trait="${t.id}" type="button">
+              <strong>${esc(t.name)}</strong>
+              <span class="pro">+ ${esc(t.pro)}</span>
+              <span class="con">− ${esc(t.con)}</span>
+            </button>
+          `;
+        }).join('');
+        el('traitGrid').querySelectorAll('[data-trait]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.dataset.trait;
+            const idx = state.draft.traitIds.indexOf(id);
+            if (idx !== -1) state.draft.traitIds.splice(idx, 1);
+            else if (state.draft.traitIds.length < CORE.MAX_TRAITS) state.draft.traitIds.push(id);
+            else showToast(`Máximo de ${CORE.MAX_TRAITS} traços.`);
+            renderCreator();
+          });
+        });
+
+        const remaining = CORE.getRemainingPoints(state.draft.attrs);
+        el('attrPointsLeft').textContent = String(remaining);
+        el('attrList').innerHTML = CORE.ATTRIBUTES.map((a) => {
+          const val = state.draft.attrs[a.key];
+          const pct = Math.round(((val - CORE.MIN_ATTR) / (CORE.MAX_ATTR - CORE.MIN_ATTR)) * 100);
+          return `
+            <div class="attr-row">
+              <div>
+                <strong>${esc(a.label)}</strong>
+                <small>${esc(a.desc)}</small>
+                <div class="attr-bar"><i style="width:${pct}%"></i></div>
+              </div>
+              <button class="btn btn-sm" data-attr="${a.key}" data-delta="-1" type="button" ${val <= CORE.MIN_ATTR ? 'disabled' : ''}>−</button>
+              <div class="attr-val">${val}</div>
+              <button class="btn btn-sm" data-attr="${a.key}" data-delta="1" type="button" ${(val >= CORE.MAX_ATTR || remaining <= 0) ? 'disabled' : ''}>+</button>
+            </div>
+          `;
+        }).join('');
+        el('attrList').querySelectorAll('[data-attr]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const key = btn.dataset.attr;
+            const delta = Number(btn.dataset.delta);
+            const cur = state.draft.attrs[key];
+            const rem = CORE.getRemainingPoints(state.draft.attrs);
+            const nextVal = cur + delta;
+            if (nextVal < CORE.MIN_ATTR || nextVal > CORE.MAX_ATTR) return;
+            if (delta > 0 && rem <= 0) return;
+            state.draft.attrs[key] = nextVal;
+            renderCreator();
+          });
+        });
+
+        el('kitGrid').innerHTML = CORE.STARTER_KITS.map((kit) => `
+          <button class="option-card ${state.draft.kitId === kit.id ? 'selected' : ''}" data-kit="${kit.id}" type="button">
+            <strong>${esc(kit.name)}</strong>
+            <span class="pro">${esc(kit.summary)}</span>
+            <small>${esc(kit.slots.arma)} + ${esc(kit.slots.secundaria)}</small>
+          </button>
+        `).join('');
+        el('kitGrid').querySelectorAll('[data-kit]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.draft.kitId = btn.dataset.kit;
+            renderCreator();
+          });
+        });
+
+        renderSheetPreview();
+      }
+
+      function renderSheetPreview() {
+        const kingdom = CORE.getKingdom(state.draft.kingdomId);
+        const kit = CORE.getKit(state.draft.kitId);
+        const derived = CORE.computeDerivedStats(state.draft);
+        const displayName = (state.draft.name || '').trim() || 'Sem nome';
+
+        el('sheetBanner').style.background = `linear-gradient(135deg, ${kingdom.hex}33 0%, #1d1711 90%)`;
+        el('sheetBanner').style.borderColor = kingdom.hex;
+        el('sheetCharName').textContent = displayName;
+        el('sheetKingdomName').textContent = `${kingdom.name} • ${kit.name}`;
+
+        el('sheetDerived').innerHTML = `
+          <div class="stat-box"><small>HP Máximo</small><strong>${derived.maxHp}</strong></div>
+          <div class="stat-box"><small>Defesa</small><strong>${derived.defense}</strong></div>
+          <div class="stat-box"><small>Dano Base</small><strong>${derived.damage}</strong></div>
+          <div class="stat-box"><small>Velocidade</small><strong>${derived.speed}</strong></div>
+          <div class="stat-box"><small>Moral</small><strong>${derived.morale}</strong></div>
+          <div class="stat-box"><small>Limite Tropas</small><strong>${derived.troopLimit}</strong></div>
+        `;
+
+        if (state.draft.traitIds.length === 0) {
+          el('sheetTraits').textContent = 'Nenhum traço selecionado.';
+        } else {
+          el('sheetTraits').innerHTML = state.draft.traitIds.map((id) => {
+            const tr = CORE.TRAITS.find((t) => t.id === id);
+            return tr ? `<span class="badge" style="margin:2px 4px 2px 0;">${esc(tr.name)}</span>` : '';
+          }).join('');
+        }
+
+        el('sheetSlots').innerHTML = CORE.EQUIPMENT_SLOTS.map((slot) => `
+          <div class="slot-list-row">
+            <span>${esc(slot.label)}</span>
+            <strong>${esc(kit.slots[slot.key])}</strong>
+          </div>
+        `).join('');
+
+        el('charErrors').classList.add('hidden');
+      }
+
+      function renderReady() {
+        const room = state.room;
+        if (!room) return;
+        const done = room.players.filter((p) => p.characterReady).length;
+        const allDone = done === room.players.length;
+
+        el('readyCode').textContent = room.code;
+        el('readySeed').textContent = String(room.seed);
+        el('readyBanner').textContent = allDone ? 'Todos os personagens prontos!' : `Aguardando personagens (${done}/${room.players.length})`;
+        el('readyBanner').className = 'badge ' + (allDone ? 'ok' : 'warn');
+        el('btnOpenWorldMap').href = `./mapa.html?seed=${encodeURIComponent(room.seed)}`;
+
+        el('readyRoster').innerHTML = room.players.map((p) => {
+          if (!p.character) {
+            return `
+              <div class="roster-card" style="opacity:0.7;">
+                <strong>${esc(p.name)}</strong>
+                <span class="badge warn">Criando personagem…</span>
+              </div>
+            `;
+          }
+          const c = p.character;
+          const k = CORE.getKingdom(c.kingdomId);
+          const kit = CORE.getKit(c.kitId);
+          const d = c.derived || CORE.computeDerivedStats(c);
+          return `
+            <div class="roster-card" style="border-color:${k.hex};">
+              <div class="row" style="justify-content:space-between;">
+                <strong><i class="swatch" style="background:${k.hex};margin-right:6px;"></i>${esc(c.name)}</strong>
+                ${p.isBot ? '<span class="badge bot">IA</span>' : '<span class="badge ok">Pronto ✓</span>'}
+              </div>
+              <span class="note">${esc(k.name)} • Nível ${c.level || 1} • ${esc(kit.name)}</span>
+              <div class="row" style="flex-wrap:wrap;gap:6px;font-size:0.78rem;">
+                <span class="badge">HP ${d.maxHp}</span>
+                <span class="badge">Def ${d.defense}</span>
+                <span class="badge">Dano ${d.damage}</span>
+                <span class="badge">Vel ${d.speed}</span>
+                <span class="badge">Tropas ${d.troopLimit}</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // ---- Eventos ----
+      el('btnCreateSeedRand').addEventListener('click', () => {
+        el('inputCreateSeed').value = String(Math.floor(Math.random() * 99999999) + 1);
+      });
+
+      el('btnCreateRoom').addEventListener('click', async () => {
+        try {
+          showError('');
+          const name = TR.savePlayerName(el('inputPlayerName').value);
+          el('inputPlayerName').value = name;
+          const seed = Number(el('inputCreateSeed').value) || 20261223;
+          const room = await state.transport.createRoom({ hostName: name, seed });
+          state.draftInitializedForRoom = '';
+          attachRoom(room);
+          showToast(`Sala ${room.code} criada!`);
+        } catch (err) { showError(err.message); }
+      });
+
+      el('btnJoinRoom').addEventListener('click', async () => {
+        try {
+          showError('');
+          const name = TR.savePlayerName(el('inputPlayerName').value);
+          el('inputPlayerName').value = name;
+          const code = CORE.normalizeCode(el('inputJoinCode').value);
+          const room = await state.transport.joinRoom({ code, playerName: name });
+          state.draftInitializedForRoom = '';
+          attachRoom(room);
+          showToast(`Você entrou na sala ${room.code}.`);
+        } catch (err) { showError(err.message); }
+      });
+
+      el('inputJoinCode').addEventListener('input', (ev) => {
+        ev.target.value = CORE.normalizeCode(ev.target.value);
+      });
+
+      el('btnCopyCode').addEventListener('click', () => {
+        if (state.room) copyText(state.room.code);
+      });
+      el('btnCopyLink').addEventListener('click', () => {
+        if (!state.room) return;
+        const url = `${window.location.origin}${window.location.pathname}#sala=${state.room.code}`;
+        copyText(url);
+      });
+
+      el('btnLobbySeedRand').addEventListener('click', async () => {
+        if (!state.room) return;
+        const newSeed = Math.floor(Math.random() * 99999999) + 1;
+        try {
+          showError('');
+          const updated = await state.transport.mutateRoom(state.room.code, { type: 'UPDATE_SEED', seed: newSeed });
+          applyRoomUpdate(updated);
+        } catch (err) { showError(err.message); }
+      });
+      el('lobbySeedInput').addEventListener('change', async (ev) => {
+        if (!state.room) return;
+        try {
+          showError('');
+          const updated = await state.transport.mutateRoom(state.room.code, { type: 'UPDATE_SEED', seed: Number(ev.target.value) });
+          applyRoomUpdate(updated);
+        } catch (err) { showError(err.message); }
+      });
+
+      el('btnToggleReady').addEventListener('click', async () => {
+        if (!state.room) return;
+        try {
+          showError('');
+          const updated = await state.transport.mutateRoom(state.room.code, { type: 'TOGGLE_READY' });
+          applyRoomUpdate(updated);
+        } catch (err) { showError(err.message); }
+      });
+
+      el('btnAddBot').addEventListener('click', async () => {
+        if (!state.room) return;
+        try {
+          showError('');
+          const updated = await state.transport.mutateRoom(state.room.code, { type: 'ADD_BOT' });
+          applyRoomUpdate(updated);
+        } catch (err) { showError(err.message); }
+      });
+
+      el('btnStartMatch').addEventListener('click', async () => {
+        if (!state.room) return;
+        try {
+          showError('');
+          const updated = await state.transport.mutateRoom(state.room.code, { type: 'START_MATCH', force: false });
+          applyRoomUpdate(updated);
+        } catch (err) { showError(err.message); }
+      });
+
+      el('btnForceStart').addEventListener('click', async () => {
+        if (!state.room) return;
+        try {
+          showError('');
+          const updated = await state.transport.mutateRoom(state.room.code, { type: 'START_MATCH', force: true });
+          applyRoomUpdate(updated);
+        } catch (err) { showError(err.message); }
+      });
+
+      async function leaveCurrentRoom() {
+        if (!state.room) { showView('MENU'); return; }
+        const code = state.room.code;
+        if (state.unsubscribe) { state.unsubscribe(); state.unsubscribe = null; }
+        try { await state.transport.leaveRoom(code); } catch {}
+        state.room = null;
+        state.editingChar = false;
+        state.draftInitializedForRoom = '';
+        el('resumeHint').classList.add('hidden');
+        syncHash('');
+        showView('MENU');
+      }
+      el('btnLeaveLobby').addEventListener('click', leaveCurrentRoom);
+      el('btnBackToLobbyView').addEventListener('click', leaveCurrentRoom);
+      el('btnExitReady').addEventListener('click', leaveCurrentRoom);
+
+      el('btnRandomChar').addEventListener('click', () => {
+        state.draft = CORE.createRandomDraft(state.draft.name);
+        el('inputCharName').value = state.draft.name;
+        renderCreator();
+      });
+
+      el('inputCharName').addEventListener('input', (ev) => {
+        state.draft.name = ev.target.value;
+        renderSheetPreview();
+      });
+
+      el('btnConfirmChar').addEventListener('click', async () => {
+        if (!state.room) return;
+        const val = CORE.validateCharacter(state.draft);
+        if (!val.ok) {
+          el('charErrors').textContent = val.errors.join(' ');
+          el('charErrors').classList.remove('hidden');
+          return;
+        }
+        try {
+          showError('');
+          state.editingChar = false;
+          const updated = await state.transport.mutateRoom(state.room.code, {
+            type: 'SAVE_CHARACTER',
+            character: state.draft,
+          });
+          applyRoomUpdate(updated);
+          showToast('Personagem confirmado!');
+        } catch (err) {
+          el('charErrors').textContent = err.message;
+          el('charErrors').classList.remove('hidden');
+        }
+      });
+
+      el('btnEditChar').addEventListener('click', async () => {
+        if (!state.room) return;
+        try {
+          showError('');
+          state.editingChar = true;
+          const updated = await state.transport.mutateRoom(state.room.code, { type: 'EDIT_CHARACTER' });
+          applyRoomUpdate(updated);
+        } catch (err) { showError(err.message); }
+      });
+
+      el('btnExportSession').addEventListener('click', () => {
+        if (!state.room) return;
+        persistActiveSession();
+        const data = TR.loadActiveSession();
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.download = `sessao-${state.room.code}.json`;
+        a.href = url;
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+
+      // Modal Supabase
+      el('btnOpenSupa').addEventListener('click', () => {
+        const cfg = TR.loadSupabaseConfig();
+        el('supaUrlInput').value = cfg.url;
+        el('supaKeyInput').value = cfg.anonKey;
+        el('supaModeToggle').checked = cfg.enabled;
+        el('supaError').classList.add('hidden');
+        el('supaModal').classList.remove('hidden');
+      });
+      el('btnCloseSupa').addEventListener('click', () => el('supaModal').classList.add('hidden'));
+      el('btnSaveSupa').addEventListener('click', () => {
+        const enabled = el('supaModeToggle').checked;
+        const url = el('supaUrlInput').value.trim().replace(/\/+$/, '');
+        const anonKey = el('supaKeyInput').value.trim();
+        if (enabled && (!/^https:\/\/[^\s/]+\.[^\s/]+/.test(url) || !anonKey)) {
+          el('supaError').textContent = 'Informe uma Project URL válida (https://...) e a chave pública anon/publishable.';
+          el('supaError').classList.remove('hidden');
+          return;
+        }
+        TR.saveSupabaseConfig({ enabled, url, anonKey });
+        window.location.reload();
+      });
+      el('btnClearSupa').addEventListener('click', () => {
+        TR.clearSupabaseConfig();
+        window.location.reload();
+      });
+
+      // ---- Bootstrap ----
+      updateModeBadge();
+      el('inputPlayerName').value = TR.getSavedPlayerName() || 'Comandante';
+
+      try {
+        state.playerId = await state.transport.getPlayerId();
+      } catch (err) {
+        showError(err.message);
+      }
+
+      const hashMatch = window.location.hash.match(/#sala=([A-Za-z0-9]{4,8})/i);
+      const savedCode = TR.getActiveRoomCode();
+
+      if (savedCode) {
+        try {
+          const existing = await state.transport.getRoom(savedCode);
+          if (existing && existing.players.some((p) => p.id === state.playerId)) {
+            if (hashMatch && CORE.normalizeCode(hashMatch[1]) === existing.code) {
+              attachRoom(existing);
+            } else {
+              el('resumeHint').classList.remove('hidden');
+              el('btnResumeRoom').addEventListener('click', () => attachRoom(existing));
+            }
+          }
+        } catch {}
+      }
+
+      if (hashMatch && (!state.room || state.room.code !== CORE.normalizeCode(hashMatch[1]))) {
+        el('inputJoinCode').value = CORE.normalizeCode(hashMatch[1]);
+      }
+    });
+  </script>
+</body>
+</html>
