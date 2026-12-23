@@ -13,3 +13,5 @@ Depois abra `js/data.js` e troque:
 
 ```js
 USE_EXTERNAL_SPRITES: true,
+
+2026murilo2027 senha do sql
