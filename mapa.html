@@ -3,291 +3,260 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crônicas do Reino — Mapa Mundial</title>
+  <title>Crônicas do Reino — Mapa de 78.500 Tiles</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #12100d;
-      --surface: #201b16;
-      --surface-2: #2c241d;
-      --border: #43372b;
-      --text: #efe6d5;
-      --muted: #b0a28c;
-      --gold: #d4a44d;
+      --bg: #12100d; --surface: #201b16; --surface-2: #2c241d;
+      --border: #43372b; --text: #efe6d5; --muted: #b0a28c; --gold: #d4a44d;
     }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      padding: 12px;
+      background: var(--bg); color: var(--text); min-height: 100vh;
+      display: flex; flex-direction: column; gap: 10px; padding: 12px;
     }
     .topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 14px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
     }
-    .topbar h1 { font-family: Georgia, serif; font-size: 1.15rem; color: var(--gold); }
+    .topbar h1 { font-family: Georgia, serif; font-size: 1.12rem; color: var(--gold); }
     .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .btn {
-      background: var(--surface-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 7px 11px;
-      font-size: 0.84rem;
-      text-decoration: none;
-      cursor: pointer;
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 7px; padding: 7px 11px; font-size: 0.84rem; text-decoration: none; cursor: pointer;
     }
     .btn:hover { border-color: var(--gold); }
     .btn-primary {
       background: linear-gradient(180deg, #c2913a 0%, #8e6520 100%);
-      border-color: var(--gold);
-      color: #16110b;
-      font-weight: 700;
+      border-color: var(--gold); color: #16110b; font-weight: 700;
     }
     input[type="number"] {
-      width: 120px;
-      background: #14110e;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 7px;
-      padding: 6px 8px;
+      width: 115px; background: #14110e; color: var(--text);
+      border: 1px solid var(--border); border-radius: 7px; padding: 6px 8px;
     }
     .map-wrap {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px;
+      display: flex; flex-direction: column; gap: 8px;
     }
     canvas#worldCanvas {
-      width: 100%;
-      height: auto;
-      display: block;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #1b241b;
-      cursor: pointer;
+      width: 100%; height: auto; display: block; border-radius: 8px;
+      border: 1px solid var(--border); background: #0f172a; cursor: crosshair;
     }
-    .hint { font-size: 0.8rem; color: var(--muted); }
+    .bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 0.82rem; color: var(--muted); }
   </style>
 </head>
 <body>
   <header class="topbar">
     <div>
-      <h1>Crônicas do Reino — Mapa Mundial</h1>
-      <span class="hint">Use WASD / setas ou clique no mapa para caminhar • Encoste em um bando ou clique em Entrar em Batalha</span>
+      <h1>Mapa Mundial — 78.500 Tiles (314×250)</h1>
+      <span class="bar">Clique em um tile dentro do alcance para planejar rota • Clique de novo (ou "Confirmar Movimento") para andar por turnos</span>
     </div>
     <div class="controls">
-      <label class="hint">Seed: <input id="inputSeed" type="number" min="1" max="4294967295" value="20261223" /></label>
-      <button id="btnRebuildMap" class="btn" type="button">Gerar Mapa</button>
-      <a class="btn" href="./partida.html">Lobby / Personagem</a>
-      <a class="btn" href="./index.html">Batalha Tática</a>
+      <label class="bar">Seed: <input id="inputSeed" type="number" min="1" max="4294967295" value="20261223" /></label>
+      <button id="btnRebuild" class="btn" type="button">Gerar</button>
+      <button id="btnConfirmMove" class="btn btn-primary" type="button" disabled>Confirmar Movimento</button>
+      <button id="btnEndTurn" class="btn" type="button">Próximo Turno</button>
+      <a class="btn" href="./partida.html">Lobby</a>
+      <a class="btn" href="./index.html">Batalha</a>
     </div>
   </header>
 
   <main class="map-wrap">
-    <canvas id="worldCanvas" width="960" height="520"></canvas>
+    <canvas id="worldCanvas" width="942" height="500"></canvas>
+    <div class="bar">
+      <span id="hudHero">Herói: -</span>
+      <span id="hudTile">Tile: - • Custo: -</span>
+    </div>
   </main>
 
   <script src="./js/session-bridge.js" defer></script>
+  <script src="./js/world-tiles.js" defer></script>
   <script defer>
     window.addEventListener('DOMContentLoaded', () => {
+      const WT = window.CDR_WORLD_TILES;
       const BRIDGE = window.CDR_BRIDGE;
       const canvas = document.getElementById('worldCanvas');
       const ctx = canvas.getContext('2d');
-      const inputSeed = document.getElementById('inputSeed');
+      const TILE_PX = 3; // 314*3 = 942, 250*3 = 750 -> ajustado via viewBox/scale
 
-      const urlSeed = new URLSearchParams(window.location.search).get('seed');
       const hero = BRIDGE ? BRIDGE.getActiveHero() : {
         name: 'Comandante', kingdomId: 'norte', colorHex: '#3b82f6', level: 1, seed: 20261223,
-        derived: { maxHp: 160, defense: 15, damage: 30, speed: 4.8, morale: 80, troopLimit: 45 },
-        fromLobby: false, roomCode: null, equipment: {},
+        derived: { speed: 5.0, maxHp: 160, defense: 15, damage: 30, troopLimit: 45 },
       };
 
-      const initialSeed = (urlSeed && Number(urlSeed) > 0)
-        ? (Number(urlSeed) >>> 0)
-        : (Number(hero.seed) || 20261223);
-      inputSeed.value = String(initialSeed);
+      const urlSeed = new URLSearchParams(window.location.search).get('seed');
+      const startSeed = (urlSeed && Number(urlSeed) > 0) ? (Number(urlSeed) >>> 0) : (Number(hero.seed) || 20261223);
+      document.getElementById('inputSeed').value = String(startSeed);
 
-      let settlements = [];
-      let enemies = [];
-      let player = { x: 180, y: 260, targetX: 180, targetY: 260 };
+      const maxApPerTurn = Math.max(6, Math.min(16, Math.round(6 + hero.derived.speed * 1.1)));
+      let turn = 1;
+      let apLeft = maxApPerTurn;
+      let world = null;
+      let player = { x: 70, y: 60 };
+      let reach = null;
+      let planned = null; // { path, cost, target }
 
-      function seededRand(seed) {
-        let s = (Number(seed) >>> 0) || 1;
-        return () => {
-          s = (s * 1664525 + 1013904223) >>> 0;
-          return s / 4294967296;
-        };
+      // Offscreen para renderizar os 78.500 tiles uma única vez por seed
+      const off = document.createElement('canvas');
+      off.width = WT.WIDTH;
+      off.height = WT.HEIGHT;
+      const offCtx = off.getContext('2d');
+      const imgData = offCtx.createImageData(WT.WIDTH, WT.HEIGHT);
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        return [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16),
+        ];
       }
 
-      function rebuildWorld(resetPos = false) {
-        const seed = (Number(inputSeed.value) >>> 0) || 20261223;
-        const rng = seededRand(seed);
-        const names = ['Vila do Norte', 'Porto Solar', 'Forte Costeiro', 'Torre das Ilhas', 'Marca Ocidental', 'Boreal'];
-        const colors = ['#3b82f6', '#d4a44d', '#10b981', '#a855f7', '#ef4444', '#06b6d4'];
+      function bakeTerrain() {
+        const data = imgData.data;
+        for (let i = 0; i < WT.TOTAL_TILES; i++) {
+          const t = world.terrain[i];
+          const hex = WT.TERRAIN_COLORS[t] || '#3f6f43';
+          let [r, g, b] = hexToRgb(hex);
+          const own = world.owner[i];
+          if (own > 0 && t !== WT.TERRAIN.WATER) {
+            const k = world.kingdoms[(own - 1) % world.kingdoms.length];
+            const [kr, kg, kb] = hexToRgb(k.color);
+            r = Math.round(r * 0.78 + kr * 0.22);
+            g = Math.round(g * 0.78 + kg * 0.22);
+            b = Math.round(b * 0.78 + kb * 0.22);
+          }
+          const p = i * 4;
+          data[p] = r; data[p + 1] = g; data[p + 2] = b; data[p + 3] = 255;
+        }
+        offCtx.putImageData(imgData, 0, 0);
+      }
 
-        settlements = names.map((name, i) => ({
-          name,
-          color: colors[i % colors.length],
-          x: 120 + rng() * (canvas.width - 240),
-          y: 80 + rng() * (canvas.height - 160),
-        }));
-
-        enemies = Array.from({ length: 4 }, (_, i) => ({
-          id: `band-${i + 1}`,
-          name: `Bando de Saqueadores #${i + 1}`,
-          troops: Math.max(8, Math.round(hero.derived.troopLimit * (0.35 + rng() * 0.35))),
-          tier: 1 + (i % 2),
-          x: 340 + rng() * (canvas.width - 420),
-          y: 70 + rng() * (canvas.height - 140),
-        }));
-
+      function rebuild(resetPos = false) {
+        const seed = (Number(document.getElementById('inputSeed').value) >>> 0) || 20261223;
+        world = WT.buildWorldTiles(seed);
+        bakeTerrain();
         if (resetPos) {
-          player = { x: 140, y: canvas.height * 0.5, targetX: 140, targetY: canvas.height * 0.5 };
+          const home = world.settlements[0] || { x: 70, y: 60 };
+          player = { x: home.x, y: home.y };
         }
+        turn = 1;
+        apLeft = maxApPerTurn;
+        planned = null;
+        reach = WT.computeReachable(world, player.x, player.y, apLeft);
+        draw();
       }
 
-      function triggerBattle(enemy) {
-        if (BRIDGE) {
-          BRIDGE.startBattleFromMap(enemy);
-        } else {
-          window.location.href = './index.html';
+      function checkEnemyEncounter() {
+        for (const en of world.enemies) {
+          const dist = Math.hypot(en.x - player.x, en.y - player.y);
+          if (dist <= 2.5) {
+            if (BRIDGE) BRIDGE.startBattleFromMap(en);
+            else window.location.href = './index.html';
+            return true;
+          }
         }
+        return false;
+      }
+
+      function confirmMove() {
+        if (!planned || !planned.path.length) return;
+        const last = planned.path[planned.path.length - 1];
+        player.x = last.x;
+        player.y = last.y;
+        apLeft = Math.max(0, apLeft - planned.cost);
+        planned = null;
+        if (checkEnemyEncounter()) return;
+        reach = WT.computeReachable(world, player.x, player.y, apLeft);
+        draw();
       }
 
       function draw() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(off, 0, 0, canvas.width, canvas.height);
 
-        // Estrada principal
-        ctx.strokeStyle = '#6f5c43';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        settlements.forEach((s, i) => {
-          if (i === 0) ctx.moveTo(s.x, s.y);
-          else ctx.lineTo(s.x, s.y);
-        });
-        ctx.stroke();
+        const sx = canvas.width / WT.WIDTH;
+        const sy = canvas.height / WT.HEIGHT;
+
+        // Rota planejada
+        if (planned && planned.path.length) {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo((player.x + 0.5) * sx, (player.y + 0.5) * sy);
+          for (const step of planned.path) {
+            ctx.lineTo((step.x + 0.5) * sx, (step.y + 0.5) * sy);
+          }
+          ctx.stroke();
+        }
 
         // Assentamentos
-        settlements.forEach((s) => {
-          ctx.fillStyle = s.color;
+        for (const st of world.settlements) {
+          ctx.fillStyle = '#fef08a';
           ctx.beginPath();
-          ctx.arc(s.x, s.y, 11, 0, Math.PI * 2);
+          ctx.arc(st.x * sx, st.y * sy, 5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = '#efe6d5';
-          ctx.lineWidth = 1.5;
-          ctx.stroke();
-
-          ctx.fillStyle = '#efe6d5';
-          ctx.font = '12px sans-serif';
-          ctx.fillText(s.name, s.x - 32, s.y - 16);
-        });
+          ctx.fillStyle = '#fff';
+          ctx.font = '11px sans-serif';
+          ctx.fillText(st.name, st.x * sx + 7, st.y * sy + 3);
+        }
 
         // Bandos inimigos
-        enemies.forEach((en) => {
-          ctx.fillStyle = '#dc2626';
+        for (const en of world.enemies) {
+          ctx.fillStyle = '#ef4444';
           ctx.beginPath();
-          ctx.moveTo(en.x, en.y - 11);
-          ctx.lineTo(en.x + 11, en.y + 9);
-          ctx.lineTo(en.x - 11, en.y + 9);
-          ctx.closePath();
+          ctx.arc(en.x * sx, en.y * sy, 4.5, 0, Math.PI * 2);
           ctx.fill();
-          ctx.fillStyle = '#fca5a5';
-          ctx.font = '11px sans-serif';
-          ctx.fillText(`${en.name} (${en.troops})`, en.x - 42, en.y + 22);
-        });
+        }
 
-        // Jogador / Herói
+        // Jogador
         ctx.fillStyle = hero.colorHex;
         ctx.beginPath();
-        ctx.arc(player.x, player.y, 14, 0, Math.PI * 2);
+        ctx.arc(player.x * sx, player.y * sy, 6.5, 0, Math.PI * 2);
         ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 2;
         ctx.stroke();
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 12px sans-serif';
-        ctx.fillText(`${hero.name} (Nv.${hero.level})`, player.x - 36, player.y - 20);
-      }
 
-      function step() {
-        const speed = 1.2 + hero.derived.speed * 0.45;
-        const dx = player.targetX - player.x;
-        const dy = player.targetY - player.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist > 1.5) {
-          player.x += (dx / dist) * Math.min(speed, dist);
-          player.y += (dy / dist) * Math.min(speed, dist);
-        }
-
-        for (const en of enemies) {
-          if (Math.hypot(en.x - player.x, en.y - player.y) < 22) {
-            triggerBattle(en);
-            return;
-          }
-        }
-        draw();
-        requestAnimationFrame(step);
+        document.getElementById('hudHero').textContent =
+          `${hero.name} (Nv.${hero.level}) • Turno ${turn} • PA: ${apLeft}/${maxApPerTurn} • Grade: ${WT.TOTAL_TILES} tiles`;
+        document.getElementById('btnConfirmMove').disabled = !planned;
       }
 
       canvas.addEventListener('click', (ev) => {
         const rect = canvas.getBoundingClientRect();
-        const scaleX = canvas.width / rect.width;
-        const scaleY = canvas.height / rect.height;
-        player.targetX = (ev.clientX - rect.left) * scaleX;
-        player.targetY = (ev.clientY - rect.top) * scaleY;
+        const tx = Math.floor(((ev.clientX - rect.left) / rect.width) * WT.WIDTH);
+        const ty = Math.floor(((ev.clientY - rect.top) / rect.height) * WT.HEIGHT);
+
+        if (planned && planned.target.x === tx && planned.target.y === ty) {
+          confirmMove();
+          return;
+        }
+
+        const res = reach ? reach.getPath(tx, ty) : null;
+        if (res) {
+          planned = { path: res.path, cost: res.cost, target: { x: tx, y: ty } };
+          document.getElementById('hudTile').textContent =
+            `Destino (${tx}, ${ty}) • Custo: ${res.cost} PA (clique novamente para mover)`;
+        } else {
+          planned = null;
+          document.getElementById('hudTile').textContent =
+            `Tile (${tx}, ${ty}) fora do alcance de PA neste turno`;
+        }
+        draw();
       });
 
-      window.addEventListener('keydown', (ev) => {
-        if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
-        const delta = 28 + hero.derived.speed * 4;
-        const k = ev.key.toLowerCase();
-        if (k === 'w' || k === 'arrowup') player.targetY = Math.max(20, player.y - delta);
-        else if (k === 's' || k === 'arrowdown') player.targetY = Math.min(canvas.height - 20, player.y + delta);
-        else if (k === 'a' || k === 'arrowleft') player.targetX = Math.max(20, player.x - delta);
-        else if (k === 'd' || k === 'arrowright') player.targetX = Math.min(canvas.width - 20, player.x + delta);
+      document.getElementById('btnConfirmMove').addEventListener('click', confirmMove);
+      document.getElementById('btnEndTurn').addEventListener('click', () => {
+        turn += 1;
+        apLeft = maxApPerTurn;
+        planned = null;
+        reach = WT.computeReachable(world, player.x, player.y, apLeft);
+        draw();
       });
+      document.getElementById('btnRebuild').addEventListener('click', () => rebuild(false));
 
-      document.getElementById('btnRebuildMap').addEventListener('click', () => rebuildWorld(false));
-
-      // HUD do herói + botão de batalha imediata
-      const hud = document.createElement('div');
-      hud.style.cssText = [
-        'position:fixed', 'left:14px', 'bottom:14px', 'z-index:30',
-        'background:#201b16ee', `border:1px solid ${hero.colorHex}`,
-        'border-radius:10px', 'padding:10px 14px', 'color:#efe6d5',
-        'font:13px/1.35 system-ui,sans-serif', 'display:flex', 'align-items:center', 'gap:12px',
-      ].join(';');
-      hud.innerHTML = `
-        <div>
-          <strong style="color:${hero.colorHex};">${hero.name}</strong> • Nv.${hero.level} • Vel ${hero.derived.speed}
-          <div style="font-size:11px;color:#b0a28c;">
-            ${hero.fromLobby ? `Sala ${hero.roomCode || '-'} • HP ${hero.derived.maxHp} • Tropas ${hero.derived.troopLimit}` : 'Modo livre (sem lobby)'}
-          </div>
-        </div>
-        <button id="btnMapEngageBattle" type="button" style="
-          background:linear-gradient(180deg,#c2913a,#8e6520);border:1px solid #d4a44d;
-          color:#16110b;font-weight:700;border-radius:7px;padding:7px 12px;cursor:pointer;
-        ">⚔️ Entrar em Batalha</button>
-      `;
-      document.body.appendChild(hud);
-      document.getElementById('btnMapEngageBattle').addEventListener('click', () => {
-        triggerBattle(enemies[0] || { name: 'Bando da Estrada', troops: 12, tier: 1 });
-      });
-
-      rebuildWorld(true);
-      requestAnimationFrame(step);
+      rebuild(true);
     });
   </script>
 </body>
