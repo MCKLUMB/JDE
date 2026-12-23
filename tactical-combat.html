@@ -1,0 +1,1141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Crônicas do Reino — Combate Tático por Turnos (Fire Emblem)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #12100d;
+      --panel: #1e1914;
+      --panel-2: #2a221b;
+      --border: #5a4935;
+      --gold: #e2b456;
+      --text: #f3ebd9;
+      --muted: #b8aa90;
+    }
+    body {
+      background: radial-gradient(circle at top, #251f18 0%, var(--bg) 75%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+    }
+    .topbar {
+      width: 100%;
+      max-width: 1020px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+    .phase-badge {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.85rem;
+      letter-spacing: 0.04em;
+      border: 1px solid transparent;
+    }
+    .phase-player { background: rgba(59, 130, 246, 0.22); border-color: #60a5fa; color: #bfdbfe; }
+    .phase-enemy  { background: rgba(239, 68, 68, 0.22); border-color: #f87171; color: #fecaca; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 12px;
+      font-size: 0.85rem;
+      cursor: pointer;
+    }
+    button:hover:not(:disabled) { border-color: var(--gold); background: #372d23; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.active { border-color: var(--gold); background: #3f321e; color: #fde68a; }
+
+    .workspace {
+      width: 100%;
+      max-width: 1020px;
+      display: grid;
+      grid-template-columns: 1fr 270px;
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 880px) {
+      .workspace { grid-template-columns: 1fr; }
+    }
+
+    .board-wrap {
+      position: relative;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px;
+    }
+    canvas#mapCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 6px;
+      border: 2px solid var(--border);
+      background: #181410;
+      cursor: pointer;
+      image-rendering: pixelated;
+    }
+
+    /* Menu flutuante de ação ao lado da unidade após mover */
+    .action-menu {
+      position: absolute;
+      display: none;
+      flex-direction: column;
+      gap: 4px;
+      background: rgba(24, 20, 16, 0.96);
+      border: 1px solid var(--gold);
+      border-radius: 7px;
+      padding: 6px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      z-index: 20;
+      min-width: 132px;
+    }
+    .action-menu button {
+      text-align: left;
+      font-size: 0.84rem;
+      padding: 6px 10px;
+    }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 0.84rem;
+      line-height: 1.45;
+    }
+    .card h3 {
+      font-size: 0.9rem;
+      color: var(--gold);
+      margin-bottom: 6px;
+      border-bottom: 1px solid rgba(226, 180, 86, 0.25);
+      padding-bottom: 4px;
+    }
+    .log-box {
+      max-height: 260px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 0.8rem;
+    }
+    .log-entry {
+      padding: 5px 7px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.28);
+      border-left: 3px solid var(--gold);
+    }
+    .log-enemy { border-left-color: #f87171; }
+    .log-ally  { border-left-color: #60a5fa; }
+    .legend { display: flex; flex-wrap: wrap; gap: 8px; font-size: 0.78rem; color: var(--muted); }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <span id="phaseBadge" class="phase-badge phase-player">PLAYER_PHASE • Turno 1</span>
+      <span id="hudSummary" style="font-size:0.85rem; color:var(--muted);">Selecione uma unidade aliada.</span>
+    </div>
+    <div class="controls">
+      <button id="btnHorse" type="button">Cavalo: OFF</button>
+      <button id="btnMarch" type="button">Marcha (+2): OFF</button>
+      <button id="btnEndTurn" type="button">Encerrar Turno</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <div class="board-wrap" id="boardWrap">
+      <canvas id="mapCanvas" width="768" height="576"></canvas>
+      <div id="actionMenu" class="action-menu" role="menu">
+        <button id="btnActAttack" type="button">Atacar</button>
+        <button id="btnActSkill" type="button">Habilidade</button>
+        <button id="btnActWait" type="button">Esperar</button>
+      </div>
+    </div>
+
+    <aside class="sidebar">
+      <div class="card">
+        <h3>Unidade Selecionada / Alvo</h3>
+        <div id="unitInspector">Clique em uma unidade no mapa para inspecionar.</div>
+      </div>
+      <div class="card">
+        <h3>Log de Batalha</h3>
+        <div id="battleLog" class="log-box"></div>
+      </div>
+      <div class="card">
+        <h3>Legenda</h3>
+        <div class="legend">
+          <span><i class="dot" style="background:rgba(59,130,246,0.65)"></i>Movimento (Azul)</span>
+          <span><i class="dot" style="background:rgba(239,68,68,0.65)"></i>Ataque (Vermelho)</span>
+          <span><i class="dot" style="background:#3b82f6"></i>Aliado</span>
+          <span><i class="dot" style="background:#ef4444"></i>Inimigo</span>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURAÇÃO DE TILES 1x1 (MANTIDA INTACTA + ARBusto / 3 GRAMAS)
+    // =========================================================================
+    const TILES = {
+      grama: [
+        'assets/grama_1.png',
+        'assets/grama_2.png',
+        'assets/grama_3.png',
+      ],
+      gramaFallback: 'assets/grama.png',
+      estrada:  'assets/estrada.png',
+      arbusto:  'assets/arbusto.png',
+      floresta: 'assets/floresta.png',
+      montanha: 'assets/montanha.png',
+      agua:     'assets/agua.png',
+    };
+
+    const TERRAIN_COST = {
+      estrada:  0.5,
+      grama:    1,
+      arbusto:  1.5,
+      floresta: 2,
+      montanha: Infinity,
+      agua:     Infinity,
+    };
+
+    const TERRAIN_DEFENSE_BONUS = {
+      grama:    0,
+      estrada:  0,
+      arbusto:  2,
+      floresta: 2,
+      montanha: 0,
+      agua:     0,
+    };
+
+    const WORLD_SEED = 20261223;
+    const TILE_SIZE = 48;
+    const ROWS = 12;
+    const COLS = 16;
+
+    // =========================================================================
+    // MATRIZ 2D DO MAPA (grid[y][x])
+    // =========================================================================
+    const mapGrid = Array.from({ length: ROWS }, (_, y) =>
+      Array.from({ length: COLS }, (__, x) => {
+        if (y === 0 || y === ROWS - 1 || x === 0 || x === COLS - 1) return 'agua';
+        if (y === 5 && x >= 1 && x <= 14) return 'estrada';
+        if ((x === 7 && y >= 2 && y <= 4) || (x === 8 && y === 2)) return 'montanha';
+        if (x === 10 && y >= 8 && y <= 10) return 'agua';
+        if ((x >= 3 && x <= 4 && y >= 7 && y <= 9)) return 'floresta';
+        if ((x >= 6 && x <= 7 && y >= 6 && y <= 7) || (x >= 11 && x <= 12 && y >= 3 && y <= 4)) {
+          return 'arbusto';
+        }
+        return 'grama';
+      })
+    );
+
+    // =========================================================================
+    // 2. GERENCIADOR DE FASES (TURN MANAGER) E UNIDADES
+    // =========================================================================
+    const PHASES = {
+      PLAYER: 'PLAYER_PHASE',
+      ENEMY: 'ENEMY_PHASE',
+    };
+
+    let turnNumber = 1;
+    let currentPhase = PHASES.PLAYER;
+    let isAnimating = false;
+
+    function createUnit(cfg) {
+      const baseMP = cfg.baseMP ?? 3;
+      const temCavalo = Boolean(cfg.temCavalo);
+      const bonusHabilidade = cfg.bonusHabilidade ?? 0;
+      const unit = {
+        id: cfg.id,
+        nome: cfg.nome,
+        faccao: cfg.faccao, // 'ally' | 'enemy'
+        classe: cfg.classe, // 'espada' | 'arco' | 'cavaleiro' | 'bandido'
+        x: cfg.x,
+        y: cfg.y,
+        hp: cfg.maxHp,
+        maxHp: cfg.maxHp,
+        ataque: cfg.ataque,
+        defesa: cfg.defesa,
+        alcanceAtaque: cfg.alcanceAtaque ?? 1,
+        baseMP,
+        temCavalo,
+        bonusHabilidade,
+        habilidadeAtiva: false,
+        habilidadeUsadaNoTurno: false,
+        mpAtual: baseMP + (temCavalo ? 3 : 0) + bonusHabilidade,
+        jaAgiu: false,
+        // Estado visual de animação
+        flashTimer: 0,
+        shakeOffset: 0,
+      };
+      return unit;
+    }
+
+    function getMaxMP(unit) {
+      return unit.baseMP + (unit.temCavalo ? 3 : 0) + unit.bonusHabilidade;
+    }
+
+    let units = [
+      createUnit({
+        id: 'ally-1', nome: 'Sir Aldric', faccao: 'ally', classe: 'espada',
+        x: 2, y: 5, maxHp: 32, ataque: 12, defesa: 6, alcanceAtaque: 1, baseMP: 3, temCavalo: false,
+      }),
+      createUnit({
+        id: 'ally-2', nome: 'Lyra (Arco)', faccao: 'ally', classe: 'arco',
+        x: 1, y: 7, maxHp: 24, ataque: 13, defesa: 4, alcanceAtaque: 2, baseMP: 3, temCavalo: false,
+      }),
+      createUnit({
+        id: 'ally-3', nome: 'Darius (Cav.)', faccao: 'ally', classe: 'cavaleiro',
+        x: 3, y: 3, maxHp: 30, ataque: 13, defesa: 5, alcanceAtaque: 1, baseMP: 3, temCavalo: true,
+      }),
+      createUnit({
+        id: 'enemy-1', nome: 'Capitão Corvo', faccao: 'enemy', classe: 'bandido',
+        x: 12, y: 5, maxHp: 30, ataque: 11, defesa: 5, alcanceAtaque: 1, baseMP: 3, temCavalo: false,
+      }),
+      createUnit({
+        id: 'enemy-2', nome: 'Saqueador', faccao: 'enemy', classe: 'bandido',
+        x: 11, y: 7, maxHp: 24, ataque: 10, defesa: 4, alcanceAtaque: 1, baseMP: 3, temCavalo: false,
+      }),
+      createUnit({
+        id: 'enemy-3', nome: 'Besteiro', faccao: 'enemy', classe: 'arco',
+        x: 13, y: 3, maxHp: 22, ataque: 11, defesa: 3, alcanceAtaque: 2, baseMP: 3, temCavalo: false,
+      }),
+    ];
+
+    // Estado de seleção, zonas e combate
+    let selectedUnitId = null;
+    let mode = 'IDLE'; // 'IDLE' | 'MOVE_PREVIEW' | 'ACTION_MENU' | 'ATTACK_TARGET' | 'ENEMY_BUSY'
+    let reachableMap = new Map(); // "x,y" -> { cost, prev }
+    let attackableSet = new Set(); // "x,y" (zona vermelha)
+    let attackTargetsIds = new Set(); // ids de inimigos atacáveis agora
+    let previewPath = [];
+    let moveOrigin = null; // { x, y, mpAtual } para permitir cancelar antes de confirmar
+    let floatingTexts = []; // { x, y, text, color, life }
+    const battleLog = [];
+
+    // =========================================================================
+    // CARREGAMENTO DE TEXTURAS 1x1 (3 VARIAÇÕES DE GRAMA + FALLBACK)
+    // =========================================================================
+    const tileImages = { grama: [], gramaFallback: null };
+    const tileLoaded = { grama: [], gramaFallback: false };
+
+    function attachImage(src, onReady) {
+      const img = new Image();
+      img.onload = () => onReady(img, true);
+      img.onerror = () => onReady(img, false);
+      img.src = src;
+      return img;
+    }
+
+    function loadTileTextures() {
+      const grassList = Array.isArray(TILES.grama) ? TILES.grama : [TILES.grama];
+      tileImages.grama = grassList.map((src, idx) => {
+        tileLoaded.grama[idx] = false;
+        return attachImage(src, (_, ok) => {
+          tileLoaded.grama[idx] = ok;
+          if (ok) draw();
+        });
+      });
+
+      if (TILES.gramaFallback) {
+        tileImages.gramaFallback = attachImage(TILES.gramaFallback, (_, ok) => {
+          tileLoaded.gramaFallback = ok;
+          if (ok) draw();
+        });
+      }
+
+      for (const key of ['estrada', 'arbusto', 'floresta', 'montanha', 'agua']) {
+        tileLoaded[key] = false;
+        tileImages[key] = attachImage(TILES[key], (_, ok) => {
+          tileLoaded[key] = ok;
+          if (ok) draw();
+        });
+      }
+    }
+
+    function grassVariantIndex(x, y, count, seed = WORLD_SEED) {
+      if (count <= 1) return 0;
+      let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed | 0, 1442695041)) >>> 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+      return (h >>> 16) % count;
+    }
+
+    // =========================================================================
+    // LOG E TEXTOS FLUTUANTES
+    // =========================================================================
+    function pushLog(msg, kind = '') {
+      battleLog.unshift({ msg, kind });
+      if (battleLog.length > 35) battleLog.pop();
+      renderLog();
+    }
+
+    function renderLog() {
+      const el = document.getElementById('battleLog');
+      el.innerHTML = battleLog
+        .map((e) => `<div class="log-entry ${e.kind === 'enemy' ? 'log-enemy' : e.kind === 'ally' ? 'log-ally' : ''}">${e.msg}</div>`)
+        .join('');
+    }
+
+    function spawnFloatingText(x, y, text, color = '#fde047') {
+      floatingTexts.push({ x, y, text, color, life: 1.0 });
+    }
+
+    // =========================================================================
+    // 3. DIJKSTRA (ZONA AZUL) & ZONA VERMELHA DE ATAQUE
+    // =========================================================================
+    function getUnitAt(x, y) {
+      return units.find((u) => u.hp > 0 && u.x === x && u.y === y) || null;
+    }
+
+    function computeBlueZone(unit, budget) {
+      const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+      const prev = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+
+      dist[unit.y][unit.x] = 0;
+      const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+      while (true) {
+        let best = Infinity;
+        let cx = -1, cy = -1;
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            if (!visited[y][x] && dist[y][x] < best) {
+              best = dist[y][x]; cx = x; cy = y;
+            }
+          }
+        }
+        if (cx === -1 || best > budget + 1e-9) break;
+        visited[cy][cx] = true;
+
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+
+          const occupant = getUnitAt(nx, ny);
+          if (occupant && occupant.faccao !== unit.faccao) continue; // inimigos bloqueiam passagem
+
+          const stepCost = TERRAIN_COST[mapGrid[ny][nx]];
+          if (!Number.isFinite(stepCost)) continue;
+
+          const nextCost = best + stepCost;
+          if (nextCost <= budget + 1e-9 && nextCost < dist[ny][nx] - 1e-9) {
+            dist[ny][nx] = nextCost;
+            prev[ny][nx] = { x: cx, y: cy };
+          }
+        }
+      }
+
+      const map = new Map();
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (Number.isFinite(dist[y][x])) {
+            const occ = getUnitAt(x, y);
+            // Pode parar no tile se estiver vazio ou ocupado pela própria unidade
+            if (!occ || occ.id === unit.id) {
+              map.set(`${x},${y}`, { cost: Number(dist[y][x].toFixed(2)), prev: prev[y][x] });
+            }
+          }
+        }
+      }
+
+      function getPath(tx, ty) {
+        const key = `${tx},${ty}`;
+        if (!map.has(key)) return null;
+        if (tx === unit.x && ty === unit.y) return [];
+        const path = [];
+        let cur = { x: tx, y: ty };
+        let guard = 0;
+        while (cur && !(cur.x === unit.x && cur.y === unit.y) && guard++ < 200) {
+          path.push(cur);
+          const node = map.get(`${cur.x},${cur.y}`);
+          cur = node ? node.prev : null;
+        }
+        path.reverse();
+        return path;
+      }
+
+      return { map, getPath };
+    }
+
+    function computeRedZoneFromTiles(unit, blueTiles) {
+      const red = new Set();
+      const range = unit.alcanceAtaque;
+      const origins = [{ x: unit.x, y: unit.y }];
+      for (const key of blueTiles.keys()) {
+        const [x, y] = key.split(',').map(Number);
+        origins.push({ x, y });
+      }
+
+      for (const o of origins) {
+        for (let dy = -range; dy <= range; dy++) {
+          for (let dx = -range; dx <= range; dx++) {
+            const manhattan = Math.abs(dx) + Math.abs(dy);
+            if (manhattan === 0 || manhattan > range) continue;
+            const tx = o.x + dx, ty = o.y + dy;
+            if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) continue;
+            if (!blueTiles.has(`${tx},${ty}`)) {
+              red.add(`${tx},${ty}`);
+            }
+          }
+        }
+      }
+      return red;
+    }
+
+    function getAttackableEnemies(unit) {
+      return units.filter((target) => {
+        if (target.hp <= 0 || target.faccao === unit.faccao) return false;
+        const dist = Math.abs(target.x - unit.x) + Math.abs(target.y - unit.y);
+        return dist <= unit.alcanceAtaque;
+      });
+    }
+
+    function selectAllyUnit(unit) {
+      selectedUnitId = unit.id;
+      previewPath = [];
+      moveOrigin = { x: unit.x, y: unit.y, mpAtual: unit.mpAtual };
+
+      if (unit.jaAgiu) {
+        reachableMap = new Map();
+        attackableSet = new Set();
+        attackTargetsIds = new Set();
+        mode = 'IDLE';
+        hideActionMenu();
+      } else {
+        const blue = computeBlueZone(unit, unit.mpAtual);
+        reachableMap = blue.map;
+        attackableSet = computeRedZoneFromTiles(unit, reachableMap);
+        attackTargetsIds = new Set(getAttackableEnemies(unit).map((e) => e.id));
+        mode = 'MOVE_PREVIEW';
+        hideActionMenu();
+      }
+      updateInspector(unit);
+      updateControls();
+      draw();
+    }
+
+    // =========================================================================
+    // 4. COMBATE, CONTRA-ATAQUE E BÔNUS DE TERRENO
+    // =========================================================================
+    function executeAttack(attacker, defender, isCounter = false) {
+      if (attacker.hp <= 0 || defender.hp <= 0) return { killed: false, damage: 0 };
+
+      const terrainDef = mapGrid[defender.y][defender.x];
+      const bonusTerreno = TERRAIN_DEFENSE_BONUS[terrainDef] ?? 0;
+      const damage = Math.max(1, attacker.ataque - (defender.defesa + bonusTerreno));
+
+      defender.hp = Math.max(0, defender.hp - damage);
+      defender.flashTimer = 0.35;
+      defender.shakeOffset = isCounter ? -5 : 5;
+
+      const prefix = isCounter ? 'Contra-ataque' : 'Ataque';
+      spawnFloatingText(defender.x, defender.y, `-${damage}`, isCounter ? '#fb923c' : '#fde047');
+      pushLog(
+        `${prefix}: ${attacker.nome} causa ${damage} de dano em ${defender.nome} (terreno ${terrainDef} +${bonusTerreno} DEF, HP ${defender.hp}/${defender.maxHp}).`,
+        attacker.faccao
+      );
+
+      if (defender.hp <= 0) {
+        pushLog(`💀 ${defender.nome} foi derrotado!`, defender.faccao);
+        units = units.filter((u) => u.hp > 0);
+        return { killed: true, damage };
+      }
+      return { killed: false, damage };
+    }
+
+    function resolveCombat(attacker, defender) {
+      const first = executeAttack(attacker, defender, false);
+      if (!first.killed && attacker.hp > 0) {
+        const dist = Math.abs(attacker.x - defender.x) + Math.abs(attacker.y - defender.y);
+        if (dist <= defender.alcanceAtaque) {
+          executeAttack(defender, attacker, true);
+        }
+      }
+    }
+
+    function finishAllyAction(unit) {
+      // Regra especial de cavalaria: se tem cavalo e sobrou MP após atacar/habilidade, pode mover de novo
+      if (unit.temCavalo && unit.mpAtual > 0 && unit.hp > 0) {
+        unit.jaAgiu = false;
+        hideActionMenu();
+        const blue = computeBlueZone(unit, unit.mpAtual);
+        reachableMap = blue.map;
+        attackableSet = computeRedZoneFromTiles(unit, reachableMap);
+        attackTargetsIds = new Set(getAttackableEnemies(unit).map((e) => e.id));
+        mode = 'MOVE_PREVIEW';
+        pushLog(`🐎 ${unit.nome} mantém ${unit.mpAtual} MP restantes para reposicionar!`, 'ally');
+      } else {
+        unit.jaAgiu = true;
+        selectedUnitId = null;
+        reachableMap = new Map();
+        attackableSet = new Set();
+        attackTargetsIds = new Set();
+        previewPath = [];
+        mode = 'IDLE';
+        hideActionMenu();
+      }
+
+      updateControls();
+      draw();
+      checkAutoEndPlayerPhase();
+    }
+
+    // =========================================================================
+    // MENU FLUTUANTE DE AÇÃO (ATACAR / HABILIDADE / ESPERAR)
+    // =========================================================================
+    const actionMenu = document.getElementById('actionMenu');
+
+    function showActionMenu(unit) {
+      const canvas = document.getElementById('mapCanvas');
+      const wrap = document.getElementById('boardWrap');
+      const scaleX = canvas.clientWidth / canvas.width;
+      const scaleY = canvas.clientHeight / canvas.height;
+
+      let left = (unit.x + 1) * TILE_SIZE * scaleX + 10;
+      let top = unit.y * TILE_SIZE * scaleY + 8;
+
+      const maxLeft = wrap.clientWidth - 150;
+      if (left > maxLeft) left = Math.max(8, unit.x * TILE_SIZE * scaleX - 142);
+
+      actionMenu.style.left = `${left}px`;
+      actionMenu.style.top = `${top}px`;
+      actionMenu.style.display = 'flex';
+
+      const enemiesInRange = getAttackableEnemies(unit);
+      const btnAtk = document.getElementById('btnActAttack');
+      btnAtk.style.display = enemiesInRange.length > 0 ? 'block' : 'none';
+
+      const btnSkill = document.getElementById('btnActSkill');
+      btnSkill.disabled = unit.habilidadeUsadaNoTurno;
+      btnSkill.textContent = unit.habilidadeUsadaNoTurno ? 'Habilidade (Usada)' : 'Habilidade (+2 MP)';
+    }
+
+    function hideActionMenu() {
+      actionMenu.style.display = 'none';
+    }
+
+    document.getElementById('btnActAttack').addEventListener('click', () => {
+      const unit = units.find((u) => u.id === selectedUnitId);
+      if (!unit) return;
+      const targets = getAttackableEnemies(unit);
+      if (!targets.length) return;
+      attackTargetsIds = new Set(targets.map((t) => t.id));
+      mode = 'ATTACK_TARGET';
+      hideActionMenu();
+      pushLog(`Selecione um inimigo destacado para atacar (${unit.nome}).`, 'ally');
+      draw();
+    });
+
+    document.getElementById('btnActSkill').addEventListener('click', () => {
+      const unit = units.find((u) => u.id === selectedUnitId);
+      if (!unit || unit.habilidadeUsadaNoTurno) return;
+      unit.habilidadeUsadaNoTurno = true;
+      unit.bonusHabilidade += 2;
+      unit.mpAtual += 2;
+      spawnFloatingText(unit.x, unit.y, '+2 MP', '#38bdf8');
+      pushLog(`⚡ ${unit.nome} ativou Marcha Forçada (+2 MP)!`, 'ally');
+      finishAllyAction(unit);
+    });
+
+    document.getElementById('btnActWait').addEventListener('click', () => {
+      const unit = units.find((u) => u.id === selectedUnitId);
+      if (!unit) return;
+      unit.jaAgiu = true;
+      unit.mpAtual = 0;
+      selectedUnitId = null;
+      reachableMap = new Map();
+      attackableSet = new Set();
+      attackTargetsIds = new Set();
+      previewPath = [];
+      mode = 'IDLE';
+      hideActionMenu();
+      updateControls();
+      draw();
+      checkAutoEndPlayerPhase();
+    });
+
+    // =========================================================================
+    // MOVIMENTO PASSO A PASSO E FASE INIMIGA (IA BÁSICA)
+    // =========================================================================
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+    async function moveUnitAlongPath(unit, path, blueMap) {
+      if (isAnimating) return;
+      isAnimating = true;
+      hideActionMenu();
+
+      for (const step of path) {
+        const cost = TERRAIN_COST[mapGrid[step.y][step.x]];
+        if (!Number.isFinite(cost) || unit.mpAtual + 1e-9 < cost) break;
+        unit.x = step.x;
+        unit.y = step.y;
+        unit.mpAtual = Math.max(0, Number((unit.mpAtual - cost).toFixed(2)));
+        draw();
+        await sleep(110);
+      }
+
+      isAnimating = false;
+      previewPath = [];
+      updateInspector(unit);
+
+      if (unit.faccao === 'ally') {
+        mode = 'ACTION_MENU';
+        reachableMap = new Map();
+        attackableSet = new Set();
+        showActionMenu(unit);
+      }
+      draw();
+    }
+
+    function checkAutoEndPlayerPhase() {
+      if (currentPhase !== PHASES.PLAYER || isAnimating) return;
+      const allies = units.filter((u) => u.faccao === 'ally' && u.hp > 0);
+      if (allies.length > 0 && allies.every((u) => u.jaAgiu)) {
+        startEnemyPhase();
+      }
+    }
+
+    async function startEnemyPhase() {
+      if (currentPhase === PHASES.ENEMY || isAnimating) return;
+      currentPhase = PHASES.ENEMY;
+      selectedUnitId = null;
+      reachableMap = new Map();
+      attackableSet = new Set();
+      attackTargetsIds = new Set();
+      hideActionMenu();
+      updatePhaseUI();
+      pushLog(`--- ENEMY_PHASE (Turno ${turnNumber}) ---`, 'enemy');
+
+      const enemies = units.filter((u) => u.faccao === 'enemy' && u.hp > 0);
+      for (const enemy of enemies) {
+        if (enemy.hp <= 0) continue;
+        const allies = units.filter((u) => u.faccao === 'ally' && u.hp > 0);
+        if (!allies.length) break;
+
+        // Aliado mais próximo
+        allies.sort(
+          (a, b) =>
+            Math.abs(a.x - enemy.x) + Math.abs(a.y - enemy.y) -
+            (Math.abs(b.x - enemy.x) + Math.abs(b.y - enemy.y))
+        );
+        const target = allies[0];
+
+        // Se já está no alcance, ataca
+        const distNow = Math.abs(target.x - enemy.x) + Math.abs(target.y - enemy.y);
+        if (distNow <= enemy.alcanceAtaque) {
+          resolveCombat(enemy, target);
+          enemy.jaAgiu = true;
+          draw();
+          await sleep(320);
+          continue;
+        }
+
+        // Caso contrário, calcula zona azul e escolhe tile mais próximo do alvo
+        const blue = computeBlueZone(enemy, enemy.mpAtual);
+        let bestTile = { x: enemy.x, y: enemy.y };
+        let bestDist = distNow;
+        for (const key of blue.map.keys()) {
+          const [tx, ty] = key.split(',').map(Number);
+          const d = Math.abs(target.x - tx) + Math.abs(target.y - ty);
+          if (d < bestDist) {
+            bestDist = d;
+            bestTile = { x: tx, y: ty };
+          }
+        }
+
+        const path = blue.getPath(bestTile.x, bestTile.y) || [];
+        if (path.length) {
+          await moveUnitAlongPath(enemy, path, blue.map);
+          await sleep(180);
+        }
+
+        const distAfter = Math.abs(target.x - enemy.x) + Math.abs(target.y - enemy.y);
+        if (distAfter <= enemy.alcanceAtaque && target.hp > 0) {
+          resolveCombat(enemy, target);
+          draw();
+          await sleep(300);
+        }
+        enemy.jaAgiu = true;
+      }
+
+      // Retorna para PLAYER_PHASE restaurando MP e jaAgiu
+      turnNumber += 1;
+      currentPhase = PHASES.PLAYER;
+      for (const u of units) {
+        u.jaAgiu = false;
+        u.habilidadeUsadaNoTurno = false;
+        u.bonusHabilidade = 0;
+        u.mpAtual = getMaxMP(u);
+      }
+      pushLog(`--- PLAYER_PHASE (Turno ${turnNumber}) ---`, 'ally');
+      updatePhaseUI();
+      updateControls();
+      draw();
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO (TILES 1x1 + ZONAS AZUL/VERMELHA + FADIGA + DANO)
+    // =========================================================================
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function drawFallbackTile(terrain, x, y, px, py) {
+      const grassPalette = ['#4b7a3f', '#447239', '#538246'];
+      const colors = {
+        estrada: '#b99b6b',
+        arbusto: '#3a6b35',
+        floresta: '#224727',
+        montanha: '#6b7280',
+        agua: '#1d4ed8',
+      };
+      if (terrain === 'grama') {
+        ctx.fillStyle = grassPalette[grassVariantIndex(x, y, grassPalette.length)];
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        return;
+      }
+      ctx.fillStyle = colors[terrain] || '#333';
+      ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+      if (terrain === 'arbusto') {
+        ctx.fillStyle = '#5ca348';
+        ctx.beginPath();
+        ctx.arc(px + TILE_SIZE / 2, py + TILE_SIZE / 2, 13, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (terrain === 'floresta') {
+        ctx.fillStyle = '#143018';
+        ctx.beginPath();
+        ctx.arc(px + TILE_SIZE / 2, py + TILE_SIZE / 2, 16, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (terrain === 'montanha') {
+        ctx.fillStyle = '#9ca3af';
+        ctx.beginPath();
+        ctx.moveTo(px + TILE_SIZE / 2, py + 7);
+        ctx.lineTo(px + TILE_SIZE - 7, py + TILE_SIZE - 7);
+        ctx.lineTo(px + 7, py + TILE_SIZE - 7);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function drawTerrainTile(terrain, x, y, px, py) {
+      if (terrain === 'grama') {
+        const variants = tileImages.grama || [];
+        const vIdx = grassVariantIndex(x, y, Math.max(1, variants.length));
+        if (variants[vIdx] && tileLoaded.grama[vIdx]) {
+          ctx.drawImage(variants[vIdx], px, py, TILE_SIZE, TILE_SIZE);
+          return;
+        }
+        const okIdx = tileLoaded.grama.findIndex(Boolean);
+        if (okIdx !== -1) {
+          ctx.drawImage(variants[okIdx], px, py, TILE_SIZE, TILE_SIZE);
+          return;
+        }
+        if (tileLoaded.gramaFallback && tileImages.gramaFallback) {
+          ctx.drawImage(tileImages.gramaFallback, px, py, TILE_SIZE, TILE_SIZE);
+          return;
+        }
+        drawFallbackTile('grama', x, y, px, py);
+        return;
+      }
+      if (tileLoaded[terrain] && tileImages[terrain]) {
+        ctx.drawImage(tileImages[terrain], px, py, TILE_SIZE, TILE_SIZE);
+        return;
+      }
+      drawFallbackTile(terrain, x, y, px, py);
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const terrain = mapGrid[y][x];
+          const px = x * TILE_SIZE;
+          const py = y * TILE_SIZE;
+          drawTerrainTile(terrain, x, y, px, py);
+
+          ctx.strokeStyle = 'rgba(0,0,0,0.25)';
+          ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+
+          // Zona vermelha (alcance de ataque)
+          if (attackableSet.has(`${x},${y}`)) {
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.34)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.strokeStyle = 'rgba(248, 113, 113, 0.85)';
+            ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          }
+
+          // Zona azul (movimento)
+          if (reachableMap.has(`${x},${y}`)) {
+            ctx.fillStyle = 'rgba(59, 130, 246, 0.35)';
+            ctx.fillRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+            ctx.strokeStyle = '#93c5fd';
+            ctx.strokeRect(px + 1, py + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+          }
+        }
+      }
+
+      // Preview de caminho
+      if (previewPath.length > 0 && selectedUnitId) {
+        const unit = units.find((u) => u.id === selectedUnitId);
+        if (unit) {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo((unit.x + 0.5) * TILE_SIZE, (unit.y + 0.5) * TILE_SIZE);
+          for (const p of previewPath) {
+            ctx.lineTo((p.x + 0.5) * TILE_SIZE, (p.y + 0.5) * TILE_SIZE);
+          }
+          ctx.stroke();
+          ctx.lineWidth = 1;
+        }
+      }
+
+      // Unidades
+      for (const u of units) {
+        if (u.hp <= 0) continue;
+        const px = u.x * TILE_SIZE + (u.shakeOffset || 0);
+        const py = u.y * TILE_SIZE;
+
+        ctx.save();
+        if (u.jaAgiu) {
+          ctx.globalAlpha = 0.45;
+          ctx.filter = 'grayscale(75%) saturate(35%)';
+        }
+
+        const cx = px + TILE_SIZE / 2;
+        const cy = py + TILE_SIZE / 2;
+        ctx.fillStyle = u.faccao === 'ally' ? '#3b82f6' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(cx, cy, TILE_SIZE * 0.33, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = u.id === selectedUnitId ? '#fde047' : '#111827';
+        ctx.lineWidth = u.id === selectedUnitId ? 3 : 2;
+        ctx.stroke();
+
+        // Marcador de alvo atacável
+        if (mode === 'ATTACK_TARGET' && attackTargetsIds.has(u.id)) {
+          ctx.strokeStyle = '#ff2a2a';
+          ctx.lineWidth = 3;
+          ctx.strokeRect(px + 3, py + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+        }
+
+        // Sigla de classe
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(u.classe[0].toUpperCase(), cx, cy + 4);
+
+        // Barra de HP
+        const bw = TILE_SIZE - 8;
+        ctx.fillStyle = '#111827';
+        ctx.fillRect(px + 4, py + TILE_SIZE - 9, bw, 5);
+        ctx.fillStyle = u.hp / u.maxHp > 0.4 ? '#22c55e' : '#ef4444';
+        ctx.fillRect(px + 4, py + TILE_SIZE - 9, bw * (u.hp / u.maxHp), 5);
+        ctx.restore();
+      }
+
+      // Textos flutuantes de dano
+      for (const ft of floatingTexts) {
+        const px = ft.x * TILE_SIZE + TILE_SIZE / 2;
+        const py = ft.y * TILE_SIZE + 14 - (1 - ft.life) * 24;
+        ctx.save();
+        ctx.globalAlpha = Math.max(0, ft.life);
+        ctx.font = 'bold 15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.strokeStyle = '#000';
+        ctx.lineWidth = 3;
+        ctx.strokeText(ft.text, px, py);
+        ctx.fillStyle = ft.color;
+        ctx.fillText(ft.text, px, py);
+        ctx.restore();
+      }
+    }
+
+    // Loop leve para decair flash/shake e textos flutuantes
+    let lastTs = performance.now();
+    function tickEffects(now) {
+      const dt = Math.min(0.05, (now - lastTs) / 1000);
+      lastTs = now;
+      let changed = false;
+
+      for (const u of units) {
+        if (u.flashTimer > 0) { u.flashTimer = Math.max(0, u.flashTimer - dt); changed = true; }
+        if (u.shakeOffset !== 0) { u.shakeOffset *= 0.7; if (Math.abs(u.shakeOffset) < 0.3) u.shakeOffset = 0; changed = true; }
+      }
+      for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        floatingTexts[i].life -= dt * 0.85;
+        if (floatingTexts[i].life <= 0) floatingTexts.splice(i, 1);
+        changed = true;
+      }
+      if (changed) draw();
+      requestAnimationFrame(tickEffects);
+    }
+
+    // =========================================================================
+    // UI, INSPECTOR E CONTROLES
+    // =========================================================================
+    function updatePhaseUI() {
+      const badge = document.getElementById('phaseBadge');
+      if (currentPhase === PHASES.PLAYER) {
+        badge.className = 'phase-badge phase-player';
+        badge.textContent = `PLAYER_PHASE • Turno ${turnNumber}`;
+      } else {
+        badge.className = 'phase-badge phase-enemy';
+        badge.textContent = `ENEMY_PHASE • Turno ${turnNumber}`;
+      }
+    }
+
+    function updateInspector(unit) {
+      const el = document.getElementById('unitInspector');
+      if (!unit) {
+        el.textContent = 'Clique em uma unidade no mapa para inspecionar.';
+        return;
+      }
+      const ter = mapGrid[unit.y][unit.x];
+      const bonus = TERRAIN_DEFENSE_BONUS[ter] ?? 0;
+      el.innerHTML = `
+        <strong>${unit.nome}</strong> (${unit.faccao === 'ally' ? 'Aliado' : 'Inimigo'})<br/>
+        HP: ${unit.hp}/${unit.maxHp} • ATK: ${unit.ataque} • DEF: ${unit.defesa} (Terreno +${bonus})<br/>
+        Alcance: ${unit.alcanceAtaque} • MP: ${unit.mpAtual}/${getMaxMP(unit)}<br/>
+        Cavalo: ${unit.temCavalo ? 'Sim' : 'Não'} • Agiu: ${unit.jaAgiu ? 'Sim' : 'Não'}
+      `;
+    }
+
+    function updateControls() {
+      const unit = units.find((u) => u.id === selectedUnitId);
+      const btnHorse = document.getElementById('btnHorse');
+      const btnMarch = document.getElementById('btnMarch');
+      const btnEndTurn = document.getElementById('btnEndTurn');
+
+      btnEndTurn.disabled = currentPhase !== PHASES.PLAYER || isAnimating;
+      if (!unit || unit.faccao !== 'ally') {
+        btnHorse.disabled = true;
+        btnMarch.disabled = true;
+        return;
+      }
+      btnHorse.disabled = false;
+      btnMarch.disabled = false;
+      btnHorse.textContent = `Cavalo: ${unit.temCavalo ? 'ON (+3)' : 'OFF'}`;
+      btnHorse.classList.toggle('active', unit.temCavalo);
+      btnMarch.textContent = `Marcha (+2): ${unit.habilidadeAtiva ? 'ON' : 'OFF'}`;
+      btnMarch.classList.toggle('active', unit.habilidadeAtiva);
+    }
+
+    // =========================================================================
+    // EVENTOS DO CANVAS E BARRA SUPERIOR
+    // =========================================================================
+    canvas.addEventListener('click', async (ev) => {
+      if (currentPhase !== PHASES.PLAYER || isAnimating) return;
+      const rect = canvas.getBoundingClientRect();
+      const tx = Math.floor(((ev.clientX - rect.left) / rect.width) * COLS);
+      const ty = Math.floor(((ev.clientY - rect.top) / rect.height) * ROWS);
+      if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return;
+
+      const clickedUnit = getUnitAt(tx, ty);
+      const selectedUnit = units.find((u) => u.id === selectedUnitId) || null;
+
+      // Modo seleção de alvo de ataque
+      if (mode === 'ATTACK_TARGET' && selectedUnit && clickedUnit && attackTargetsIds.has(clickedUnit.id)) {
+        resolveCombat(selectedUnit, clickedUnit);
+        finishAllyAction(selectedUnit);
+        return;
+      }
+
+      // Clicou em aliado -> seleciona
+      if (clickedUnit && clickedUnit.faccao === 'ally') {
+        selectAllyUnit(clickedUnit);
+        return;
+      }
+
+      // Clicou em inimigo fora do modo ataque -> apenas inspeciona
+      if (clickedUnit && clickedUnit.faccao === 'enemy') {
+        updateInspector(clickedUnit);
+        return;
+      }
+
+      // Clicou em tile azul -> move passo a passo e abre menu flutuante
+      if (selectedUnit && mode === 'MOVE_PREVIEW' && reachableMap.has(`${tx},${ty}`)) {
+        const blue = computeBlueZone(selectedUnit, selectedUnit.mpAtual);
+        const path = blue.getPath(tx, ty) || [];
+        await moveUnitAlongPath(selectedUnit, path, blue.map);
+      }
+    });
+
+    canvas.addEventListener('mousemove', (ev) => {
+      if (currentPhase !== PHASES.PLAYER || isAnimating || mode !== 'MOVE_PREVIEW') return;
+      const selectedUnit = units.find((u) => u.id === selectedUnitId);
+      if (!selectedUnit) return;
+      const rect = canvas.getBoundingClientRect();
+      const tx = Math.floor(((ev.clientX - rect.left) / rect.width) * COLS);
+      const ty = Math.floor(((ev.clientY - rect.top) / rect.height) * ROWS);
+      if (!reachableMap.has(`${tx},${ty}`)) {
+        previewPath = [];
+        draw();
+        return;
+      }
+      const blue = computeBlueZone(selectedUnit, selectedUnit.mpAtual);
+      previewPath = blue.getPath(tx, ty) || [];
+      draw();
+    });
+
+    document.getElementById('btnHorse').addEventListener('click', () => {
+      const unit = units.find((u) => u.id === selectedUnitId && u.faccao === 'ally');
+      if (!unit) return;
+      unit.temCavalo = !unit.temCavalo;
+      unit.mpAtual = Math.min(getMaxMP(unit), Math.max(unit.mpAtual, unit.temCavalo ? unit.mpAtual + 3 : getMaxMP(unit)));
+      if (!unit.temCavalo) unit.mpAtual = Math.min(unit.mpAtual, getMaxMP(unit));
+      selectAllyUnit(unit);
+    });
+
+    document.getElementById('btnMarch').addEventListener('click', () => {
+      const unit = units.find((u) => u.id === selectedUnitId && u.faccao === 'ally');
+      if (!unit) return;
+      unit.habilidadeAtiva = !unit.habilidadeAtiva;
+      unit.bonusHabilidade = unit.habilidadeAtiva ? 2 : 0;
+      unit.mpAtual = unit.habilidadeAtiva ? unit.mpAtual + 2 : Math.min(unit.mpAtual, getMaxMP(unit));
+      selectAllyUnit(unit);
+    });
+
+    document.getElementById('btnEndTurn').addEventListener('click', () => {
+      if (currentPhase === PHASES.PLAYER && !isAnimating) {
+        startEnemyPhase();
+      }
+    });
+
+    loadTileTextures();
+    updatePhaseUI();
+    updateControls();
+    pushLog('Combate iniciado! Selecione uma unidade azul para ver zonas de movimento (azul) e ataque (vermelho).', 'ally');
+    draw();
+    requestAnimationFrame(tickEffects);
+  </script>
+</body>
+</html>
