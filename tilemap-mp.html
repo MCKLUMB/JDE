@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mapa em Grade 2D — Movimento por MP</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #141210;
+      color: #efe6d5;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 16px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+    }
+    button {
+      background: #27221c;
+      color: #efe6d5;
+      border: 1px solid #5a4935;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover { background: #372f25; }
+    button.active { border-color: #e2b456; background: #3f321e; }
+    .hud {
+      font-size: 14px;
+      color: #d8ccb8;
+      background: #1e1a16;
+      border: 1px solid #3c3227;
+      border-radius: 6px;
+      padding: 8px 14px;
+      min-width: 320px;
+      text-align: center;
+    }
+    canvas {
+      border: 2px solid #5a4935;
+      border-radius: 6px;
+      background: #1b1815;
+      cursor: pointer;
+      image-rendering: pixelated;
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button id="btnHorse" type="button">Montar/Desmontar Cavalo</button>
+    <button id="btnMarch" type="button">Ativar Habilidade (+2 mov)</button>
+    <button id="btnEndTurn" type="button">Encerrar Turno</button>
+  </div>
+
+  <div id="hud" class="hud">Carregando...</div>
+  <canvas id="mapCanvas" width="768" height="576"></canvas>
+
+  <script>
+    // =========================================================================
+    // 1. CONFIGURAÇÃO DE TILES (SUBSTITUA PELOS CAMINHOS DAS SUAS IMAGENS 1x1)
+    // =========================================================================
+    const TILES = {
+      grama:    'assets/grama.png',
+      estrada:  'assets/estrada.png',
+      floresta: 'assets/floresta.png', // árvores (obstáculo com custo alto)
+      montanha: 'assets/montanha.png', // intransponível
+      agua:     'assets/agua.png',     // intransponível
+    };
+
+    const TERRAIN_COST = {
+      grama:    1,
+      estrada:  0.5,
+      floresta: 2,
+      montanha: Infinity,
+      agua:     Infinity,
+    };
+
+    const TILE_SIZE = 48;
+    const ROWS = 12;
+    const COLS = 16;
+
+    // =========================================================================
+    // MATRIZ 2D DO MAPA (grid[y][x] -> cada célula é 1 tile quadrado 1x1)
+    // =========================================================================
+    const mapGrid = Array.from({ length: ROWS }, (_, y) =>
+      Array.from({ length: COLS }, (__, x) => {
+        if (y === 0 || y === ROWS - 1 || x === 0 || x === COLS - 1) return 'agua';
+        if (y === 5 && x >= 1 && x <= 14) return 'estrada';
+        if ((x === 6 && y >= 2 && y <= 4) || (x === 7 && y === 2)) return 'montanha';
+        if (x === 10 && y >= 7 && y <= 10) return 'agua';
+        if ((x >= 3 && x <= 5 && y >= 7 && y <= 9) || (x >= 11 && x <= 13 && y >= 2 && y <= 4)) {
+          return 'floresta';
+        }
+        return 'grama';
+      })
+    );
+
+    // =========================================================================
+    // 2. PERSONAGEM E ATRIBUTOS DE MOVIMENTO
+    // =========================================================================
+    const player = {
+      x: 2,
+      y: 5,
+      baseMP: 3,
+      mpAtual: 3,
+      temCavalo: false,
+      bonusHabilidade: 0,
+      habilidadeAtiva: false,
+    };
+
+    function getMaxMP(unit) {
+      return unit.baseMP + (unit.temCavalo ? 3 : 0) + unit.bonusHabilidade;
+    }
+
+    // =========================================================================
+    // CARREGAMENTO DE TEXTURAS EXTERNAS (COM FALLBACK PROCEDURAL)
+    // =========================================================================
+    const tileImages = {};
+    const tileLoaded = {};
+
+    function loadTileTextures() {
+      for (const [key, src] of Object.entries(TILES)) {
+        const img = new Image();
+        tileLoaded[key] = false;
+        img.onload = () => {
+          tileLoaded[key] = true;
+          draw();
+        };
+        img.onerror = () => {
+          tileLoaded[key] = false;
+        };
+        img.src = src;
+        tileImages[key] = img;
+      }
+    }
+
+    // =========================================================================
+    // 3. DIJKSTRA: TILES ALCANÇÁVEIS E CAMINHO MÍNIMO
+    // =========================================================================
+    function computeReachable(grid, startX, startY, maxBudget) {
+      const dist = Array.from({ length: ROWS }, () => Array(COLS).fill(Infinity));
+      const prev = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+      const visited = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+
+      dist[startY][startX] = 0;
+      const dirs = [
+        [1, 0], [-1, 0], [0, 1], [0, -1],
+      ];
+
+      while (true) {
+        let bestCost = Infinity;
+        let cx = -1;
+        let cy = -1;
+
+        for (let y = 0; y < ROWS; y++) {
+          for (let x = 0; x < COLS; x++) {
+            if (!visited[y][x] && dist[y][x] < bestCost) {
+              bestCost = dist[y][x];
+              cx = x;
+              cy = y;
+            }
+          }
+        }
+
+        if (cx === -1 || bestCost > maxBudget + 1e-9) break;
+        visited[cy][cx] = true;
+
+        for (const [dx, dy] of dirs) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || nx >= COLS || ny < 0 || ny >= ROWS) continue;
+
+          const terrain = grid[ny][nx];
+          const stepCost = TERRAIN_COST[terrain];
+          if (!Number.isFinite(stepCost)) continue;
+
+          const nextCost = bestCost + stepCost;
+          if (nextCost <= maxBudget + 1e-9 && nextCost < dist[ny][nx] - 1e-9) {
+            dist[ny][nx] = nextCost;
+            prev[ny][nx] = { x: cx, y: cy };
+          }
+        }
+      }
+
+      const reachable = new Map();
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          if (x === startX && y === startY) continue;
+          if (Number.isFinite(dist[y][x])) {
+            reachable.set(`${x},${y}`, Number(dist[y][x].toFixed(2)));
+          }
+        }
+      }
+
+      function getPath(targetX, targetY) {
+        if (!reachable.has(`${targetX},${targetY}`)) return null;
+        const path = [];
+        let cur = { x: targetX, y: targetY };
+        while (cur && !(cur.x === startX && cur.y === startY)) {
+          path.push(cur);
+          cur = prev[cur.y][cur.x];
+        }
+        path.reverse();
+        return path;
+      }
+
+      return { reachable, getPath };
+    }
+
+    // =========================================================================
+    // ESTADO DE SELEÇÃO E ANIMAÇÃO PASSO A PASSO
+    // =========================================================================
+    const canvas = document.getElementById('mapCanvas');
+    const ctx = canvas.getContext('2d');
+    const hud = document.getElementById('hud');
+
+    let isSelected = false;
+    let isMoving = false;
+    let reachableData = { reachable: new Map(), getPath: () => null };
+    let previewPath = [];
+
+    function refreshReachable() {
+      if (!isSelected || isMoving) {
+        reachableData = { reachable: new Map(), getPath: () => null };
+        return;
+      }
+      reachableData = computeReachable(mapGrid, player.x, player.y, player.mpAtual);
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    async function moveAlongPath(path) {
+      if (!path || path.length === 0 || isMoving) return;
+      isMoving = true;
+      previewPath = [];
+      updateHUD();
+
+      for (const step of path) {
+        const terrain = mapGrid[step.y][step.x];
+        const cost = TERRAIN_COST[terrain];
+        if (!Number.isFinite(cost) || player.mpAtual + 1e-9 < cost) break;
+
+        player.x = step.x;
+        player.y = step.y;
+        player.mpAtual = Math.max(0, Number((player.mpAtual - cost).toFixed(2)));
+        draw();
+        updateHUD();
+        await sleep(140);
+      }
+
+      isMoving = false;
+      refreshReachable();
+      draw();
+      updateHUD();
+    }
+
+    // =========================================================================
+    // RENDERIZAÇÃO
+    // =========================================================================
+    function drawFallbackTile(terrain, px, py) {
+      const colors = {
+        grama: '#4b7a3f',
+        estrada: '#b99b6b',
+        floresta: '#28522e',
+        montanha: '#6b7280',
+        agua: '#1d4ed8',
+      };
+      ctx.fillStyle = colors[terrain] || '#333';
+      ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+
+      if (terrain === 'floresta') {
+        ctx.fillStyle = '#16331c';
+        ctx.beginPath();
+        ctx.arc(px + TILE_SIZE / 2, py + TILE_SIZE / 2, 12, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (terrain === 'montanha') {
+        ctx.fillStyle = '#9ca3af';
+        ctx.beginPath();
+        ctx.moveTo(px + TILE_SIZE / 2, py + 8);
+        ctx.lineTo(px + TILE_SIZE - 8, py + TILE_SIZE - 8);
+        ctx.lineTo(px + 8, py + TILE_SIZE - 8);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let y = 0; y < ROWS; y++) {
+        for (let x = 0; x < COLS; x++) {
+          const terrain = mapGrid[y][x];
+          const px = x * TILE_SIZE;
+          const py = y * TILE_SIZE;
+
+          if (tileLoaded[terrain]) {
+            ctx.drawImage(tileImages[terrain], px, py, TILE_SIZE, TILE_SIZE);
+          } else {
+            drawFallbackTile(terrain, px, py);
+          }
+
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+          ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+
+          if (isSelected && reachableData.reachable.has(`${x},${y}`)) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
+            ctx.fillRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.strokeStyle = '#7dd3fc';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(px + 2, py + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+            ctx.lineWidth = 1;
+          }
+        }
+      }
+
+      // Caminho previsto
+      if (previewPath.length > 0) {
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo((player.x + 0.5) * TILE_SIZE, (player.y + 0.5) * TILE_SIZE);
+        for (const p of previewPath) {
+          ctx.lineTo((p.x + 0.5) * TILE_SIZE, (p.y + 0.5) * TILE_SIZE);
+        }
+        ctx.stroke();
+        ctx.lineWidth = 1;
+      }
+
+      // Personagem
+      const cx = (player.x + 0.5) * TILE_SIZE;
+      const cy = (player.y + 0.5) * TILE_SIZE;
+      ctx.fillStyle = player.temCavalo ? '#f59e0b' : '#ef4444';
+      ctx.beginPath();
+      ctx.arc(cx, cy, TILE_SIZE * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = isSelected ? '#ffffff' : '#111827';
+      ctx.lineWidth = isSelected ? 3 : 2;
+      ctx.stroke();
+      ctx.lineWidth = 1;
+    }
+
+    function updateHUD() {
+      const maxMP = getMaxMP(player);
+      const horseLabel = player.temCavalo ? 'Sim (+3)' : 'Não';
+      const marchLabel = player.habilidadeAtiva ? 'Ativa (+2)' : 'Inativa';
+      const selLabel = isMoving ? 'Movendo...' : (isSelected ? 'Selecionado' : 'Clique no personagem');
+      hud.textContent =
+        `${selLabel} | Pos: (${player.x}, ${player.y}) | MP: ${player.mpAtual}/${maxMP} | Cavalo: ${horseLabel} | Marcha Forçada: ${marchLabel}`;
+    }
+
+    // =========================================================================
+    // INTERAÇÃO E CONTROLES DE TESTE
+    // =========================================================================
+    canvas.addEventListener('click', async (ev) => {
+      if (isMoving) return;
+      const rect = canvas.getBoundingClientRect();
+      const tx = Math.floor(((ev.clientX - rect.left) / rect.width) * COLS);
+      const ty = Math.floor(((ev.clientY - rect.top) / rect.height) * ROWS);
+      if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return;
+
+      if (tx === player.x && ty === player.y) {
+        isSelected = !isSelected;
+        previewPath = [];
+        refreshReachable();
+        draw();
+        updateHUD();
+        return;
+      }
+
+      if (isSelected && reachableData.reachable.has(`${tx},${ty}`)) {
+        const path = reachableData.getPath(tx, ty);
+        await moveAlongPath(path);
+      }
+    });
+
+    canvas.addEventListener('mousemove', (ev) => {
+      if (!isSelected || isMoving) return;
+      const rect = canvas.getBoundingClientRect();
+      const tx = Math.floor(((ev.clientX - rect.left) / rect.width) * COLS);
+      const ty = Math.floor(((ev.clientY - rect.top) / rect.height) * ROWS);
+      if (tx < 0 || tx >= COLS || ty < 0 || ty >= ROWS) return;
+
+      previewPath = reachableData.getPath(tx, ty) || [];
+      draw();
+    });
+
+    const btnHorse = document.getElementById('btnHorse');
+    const btnMarch = document.getElementById('btnMarch');
+    const btnEndTurn = document.getElementById('btnEndTurn');
+
+    btnHorse.addEventListener('click', () => {
+      player.temCavalo = !player.temCavalo;
+      const maxMP = getMaxMP(player);
+      player.mpAtual = Math.min(player.mpAtual + (player.temCavalo ? 3 : 0), maxMP);
+      if (!player.temCavalo) player.mpAtual = Math.min(player.mpAtual, maxMP);
+      btnHorse.classList.toggle('active', player.temCavalo);
+      refreshReachable();
+      draw();
+      updateHUD();
+    });
+
+    btnMarch.addEventListener('click', () => {
+      player.habilidadeAtiva = !player.habilidadeAtiva;
+      player.bonusHabilidade = player.habilidadeAtiva ? 2 : 0;
+      const maxMP = getMaxMP(player);
+      if (player.habilidadeAtiva) {
+        player.mpAtual = Math.min(player.mpAtual + 2, maxMP);
+      } else {
+        player.mpAtual = Math.min(player.mpAtual, maxMP);
+      }
+      btnMarch.classList.toggle('active', player.habilidadeAtiva);
+      refreshReachable();
+      draw();
+      updateHUD();
+    });
+
+    btnEndTurn.addEventListener('click', () => {
+      player.mpAtual = getMaxMP(player);
+      previewPath = [];
+      refreshReachable();
+      draw();
+      updateHUD();
+    });
+
+    loadTileTextures();
+    draw();
+    updateHUD();
+  </script>
+</body>
+</html>
