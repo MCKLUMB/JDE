@@ -189,6 +189,148 @@
     }
   </style>
 </head>
+  <div id="accountModal" class="modal-backdrop hidden">
+  <div class="card modal-card" style="max-width:520px;">
+    <div class="row" style="justify-content:space-between;">
+      <h3>Conta do Jogador</h3>
+      <button id="btnCloseAccount" class="btn btn-sm" type="button">Fechar</button>
+    </div>
+
+    <div id="accError" class="error-banner hidden"></div>
+
+    <!-- Formulário de Login / Cadastro -->
+    <div id="accAuthView" class="stack-12">
+      <div class="row">
+        <button id="tabLogin" class="btn btn-sm btn-primary" type="button">Entrar</button>
+        <button id="tabSignup" class="btn btn-sm" type="button">Criar Conta</button>
+      </div>
+      <label id="accUsernameWrap" class="field hidden">
+        <span>Nome de exibição</span>
+        <input id="accUsername" type="text" maxlength="24" placeholder="Ex.: Matheus" />
+      </label>
+      <label class="field">
+        <span>E-mail</span>
+        <input id="accEmail" type="text" placeholder="voce@email.com" />
+      </label>
+      <label class="field">
+        <span>Senha</span>
+        <input id="accPassword" type="password" placeholder="••••••••" />
+      </label>
+      <button id="btnAccSubmit" class="btn btn-primary" type="button">Entrar</button>
+    </div>
+
+    <!-- Perfil Logado: Nível, XP e Conquistas -->
+    <div id="accProfileView" class="stack-12 hidden">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <strong id="accDisplayName" style="font-size:1.1rem;color:var(--gold);">Comandante</strong>
+          <div id="accDisplayEmail" class="note"></div>
+        </div>
+        <span id="accLevelBadge" class="badge host">Nível 1</span>
+      </div>
+
+      <div>
+        <div class="row" style="justify-content:space-between;font-size:0.78rem;color:var(--muted);">
+          <span>Experiência (XP)</span>
+          <span id="accXpText">0 / 200</span>
+        </div>
+        <div class="attr-bar" style="height:8px;"><i id="accXpBar" style="width:0%"></i></div>
+      </div>
+
+      <h3>Conquistas</h3>
+      <div id="accAchievements" class="stack-12" style="max-height:220px;overflow-y:auto;"></div>
+
+      <button id="btnAccLogout" class="btn btn-sm btn-danger" type="button">Sair da Conta</button>
+    </div>
+  </div>
+</div>
+
+<script src="./js/account.js" defer></script>
+<script defer>
+  window.addEventListener('DOMContentLoaded', () => {
+    const ACC = window.CDR_ACCOUNT;
+    const $ = (id) => document.getElementById(id);
+    let authMode = 'login';
+
+    function setTab(mode) {
+      authMode = mode;
+      $('tabLogin').classList.toggle('btn-primary', mode === 'login');
+      $('tabSignup').classList.toggle('btn-primary', mode === 'signup');
+      $('accUsernameWrap').classList.toggle('hidden', mode !== 'signup');
+      $('btnAccSubmit').textContent = mode === 'login' ? 'Entrar' : 'Criar Conta';
+      $('accError').classList.add('hidden');
+    }
+
+    async function refreshAccountUI() {
+      const info = await ACC.getAccountState();
+      const logged = info.profile && (info.mode === 'LOCAL' ? info.user : !info.isAnonymous);
+      $('accAuthView').classList.toggle('hidden', logged);
+      $('accProfileView').classList.toggle('hidden', !logged);
+      $('btnOpenAccount').textContent = logged
+        ? `👤 ${info.profile.username} (Nv.${info.profile.level})`
+        : '👤 Conta / Login';
+
+      if (logged) {
+        const needed = ACC.xpForNextLevel(info.profile.level);
+        const pct = Math.min(100, Math.round((info.profile.xp / needed) * 100));
+        $('accDisplayName').textContent = info.profile.username;
+        $('accDisplayEmail').textContent = info.profile.email || 'Conta local';
+        $('accLevelBadge').textContent = `Nível ${info.profile.level}`;
+        $('accXpText').textContent = `${info.profile.xp} / ${needed}`;
+        $('accXpBar').style.width = `${pct}%`;
+
+        const unlocked = new Set(info.profile.achievements || []);
+        $('accAchievements').innerHTML = info.catalog.map((a) => {
+          const ok = unlocked.has(a.id);
+          return `
+            <div class="slot" style="opacity:${ok ? 1 : 0.5};">
+              <div class="slot-meta">
+                <div class="slot-name">${a.icon} ${a.name}</div>
+                <span class="note">${a.desc}</span>
+              </div>
+              <span class="badge ${ok ? 'ok' : ''}">${ok ? 'Desbloqueada' : `+${a.xp} XP`}</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    $('btnOpenAccount').addEventListener('click', () => {
+      $('accountModal').classList.remove('hidden');
+      refreshAccountUI();
+    });
+    $('btnCloseAccount').addEventListener('click', () => $('accountModal').classList.add('hidden'));
+    $('tabLogin').addEventListener('click', () => setTab('login'));
+    $('tabSignup').addEventListener('click', () => setTab('signup'));
+
+    $('btnAccSubmit').addEventListener('click', async () => {
+      try {
+        $('accError').classList.add('hidden');
+        const email = $('accEmail').value.trim();
+        const password = $('accPassword').value;
+        if (!email || password.length < 6) {
+          throw new Error('Informe um e-mail válido e senha com pelo menos 6 caracteres.');
+        }
+        if (authMode === 'login') {
+          await ACC.signIn({ email, password });
+        } else {
+          await ACC.signUp({ email, password, username: $('accUsername').value });
+        }
+        await refreshAccountUI();
+      } catch (err) {
+        $('accError').textContent = err.message;
+        $('accError').classList.remove('hidden');
+      }
+    });
+
+    $('btnAccLogout').addEventListener('click', async () => {
+      await ACC.signOut();
+      await refreshAccountUI();
+    });
+
+    refreshAccountUI();
+  });
+</script>
 <body>
   <div class="container">
     <header class="topbar">
