@@ -3,28 +3,27 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Crônicas do Reino — Gerador de Mapa Mundial (~78.500 tiles)</title>
+  <title>Crônicas do Reino — Mapa Mundial</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --bg: #15120f;
+      --bg: #12100d;
       --surface: #201b16;
-      --surface-2: #2a231c;
-      --border: #40352a;
+      --surface-2: #2c241d;
+      --border: #43372b;
       --text: #efe6d5;
       --muted: #b0a28c;
       --gold: #d4a44d;
-      --gold-dim: #9e752c;
     }
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: radial-gradient(circle at top, #231d17 0%, var(--bg) 65%);
+      background: var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 12px;
       display: flex;
       flex-direction: column;
       gap: 10px;
+      padding: 12px;
     }
     .topbar {
       display: flex;
@@ -37,653 +36,258 @@
       border-radius: 10px;
       padding: 10px 14px;
     }
-    .brand h1 {
-      font-family: Georgia, serif;
-      font-size: 1.15rem;
-      color: var(--gold);
-    }
-    .brand span {
-      font-size: 0.76rem;
-      color: var(--muted);
-    }
-    .top-links { display: flex; flex-wrap: wrap; gap: 6px; }
-    .workspace {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) 310px;
-      gap: 12px;
-      align-items: start;
-      flex: 1;
-    }
-    .stage-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-    }
-    .canvas-wrap {
-      position: relative;
-      width: 100%;
-      height: min(74vh, 660px);
-      min-height: 360px;
-      background: #11100e;
-      overflow: hidden;
-      cursor: grab;
-      user-select: none;
-    }
-    .canvas-wrap.dragging { cursor: grabbing; }
-    canvas { display: block; width: 100%; height: 100%; }
-    .zoom-bar {
-      position: absolute;
-      right: 10px;
-      top: 10px;
-      display: flex;
-      gap: 4px;
-    }
-    .hover-info {
-      position: absolute;
-      left: 10px;
-      bottom: 10px;
-      background: rgba(21, 18, 15, 0.9);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 10px;
-      font-size: 0.78rem;
-      color: var(--text);
-      pointer-events: none;
-      max-width: calc(100% - 20px);
-    }
-    .sidebar {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-    .card h2 {
-      font-family: Georgia, serif;
-      font-size: 0.96rem;
-      color: var(--gold);
-    }
-    .field {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-    .row { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    input[type="number"], select {
-      background: #14110d;
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 7px 8px;
-      font-size: 0.84rem;
-      width: 100%;
-    }
-    input[type="range"] { width: 100%; accent-color: var(--gold); }
-    .checks { display: flex; flex-direction: column; gap: 6px; font-size: 0.82rem; }
-    .checks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+    .topbar h1 { font-family: Georgia, serif; font-size: 1.15rem; color: var(--gold); }
+    .controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .btn {
       background: var(--surface-2);
       color: var(--text);
       border: 1px solid var(--border);
       border-radius: 7px;
-      padding: 7px 10px;
-      font-size: 0.82rem;
-      cursor: pointer;
+      padding: 7px 11px;
+      font-size: 0.84rem;
       text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
+      cursor: pointer;
     }
-    .btn:hover { border-color: var(--gold-dim); background: #352b22; }
+    .btn:hover { border-color: var(--gold); }
     .btn-primary {
-      background: linear-gradient(180deg, #b88835 0%, #8a621f 100%);
+      background: linear-gradient(180deg, #c2913a 0%, #8e6520 100%);
       border-color: var(--gold);
       color: #16110b;
       font-weight: 700;
     }
-    .btn-sm { padding: 5px 9px; font-size: 0.78rem; }
-    .stats {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
-    .stat {
-      background: var(--surface-2);
+    input[type="number"] {
+      width: 120px;
+      background: #14110e;
+      color: var(--text);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px;
-      text-align: center;
+      border-radius: 7px;
+      padding: 6px 8px;
     }
-    .stat small { display: block; font-size: 0.68rem; color: var(--muted); }
-    .stat strong { font-size: 0.88rem; }
-    .kingdom-list {
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-      font-size: 0.78rem;
-    }
-    .kingdom-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--surface-2);
+    .map-wrap {
+      background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 5px 8px;
+      border-radius: 10px;
+      padding: 10px;
     }
-    .swatch {
-      display: inline-block;
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      margin-right: 6px;
-      border: 1px solid #000;
-      vertical-align: middle;
-    }
-    .file-btn { position: relative; overflow: hidden; }
-    .file-btn input[type="file"] {
-      position: absolute;
-      inset: 0;
-      opacity: 0;
+    canvas#worldCanvas {
+      width: 100%;
+      height: auto;
+      display: block;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #1b241b;
       cursor: pointer;
     }
-    .hidden { display: none !important; }
-    .note { font-size: 0.74rem; color: var(--muted); line-height: 1.35; }
-    .status-line {
-      font-size: 0.76rem;
-      color: var(--gold);
-      padding: 6px 12px;
-      border-top: 1px solid var(--border);
-      background: var(--surface-2);
-    }
-    @media (max-width: 960px) {
-      .workspace { grid-template-columns: 1fr; }
-      .canvas-wrap { height: 56vh; }
-    }
+    .hint { font-size: 0.8rem; color: var(--muted); }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
+    <div>
       <h1>Crônicas do Reino — Mapa Mundial</h1>
-      <span>Gerador Determinístico • ~78.500 tiles • Contorno + Atlas + Importação</span>
+      <span class="hint">Use WASD / setas ou clique no mapa para caminhar • Encoste em um bando ou clique em Entrar em Batalha</span>
     </div>
-    <nav class="top-links">
-      <a class="btn" href="./index.html">← Batalha Tática</a>
-      <button id="btnExportPng" class="btn" type="button">Baixar PNG</button>
-      <button id="btnExportJson" class="btn" type="button">Exportar JSON</button>
-    </nav>
+    <div class="controls">
+      <label class="hint">Seed: <input id="inputSeed" type="number" min="1" max="4294967295" value="20261223" /></label>
+      <button id="btnRebuildMap" class="btn" type="button">Gerar Mapa</button>
+      <a class="btn" href="./partida.html">Lobby / Personagem</a>
+      <a class="btn" href="./index.html">Batalha Tática</a>
+    </div>
   </header>
 
-  <main class="workspace">
-    <section class="stage-card">
-      <div class="canvas-wrap" id="canvasWrap">
-        <canvas id="worldCanvas"></canvas>
-        <div class="zoom-bar">
-          <button id="btnZoomIn" class="btn btn-sm" type="button" title="Aproximar">+</button>
-          <button id="btnZoomOut" class="btn btn-sm" type="button" title="Afastar">−</button>
-          <button id="btnFit" class="btn btn-sm" type="button" title="Ajustar à tela">Ajustar</button>
-        </div>
-        <div class="hover-info" id="hoverInfo">Arraste para mover • Scroll para dar zoom</div>
-      </div>
-      <div class="status-line" id="genStatus">Pronto.</div>
-    </section>
-
-    <aside class="sidebar">
-      <section class="card">
-        <h2>Geração Procedural</h2>
-        <div class="field">
-          <span>Seed (mesma seed = mesmo mundo online)</span>
-          <div class="row">
-            <input id="inputSeed" type="number" value="20261223" min="1" max="4294967295" />
-            <button id="btnRandomSeed" class="btn" type="button">🎲</button>
-          </div>
-        </div>
-
-        <label class="field">
-          <span>Grade (Total de Tiles)</span>
-          <select id="selectSize">
-            <option value="374x210" selected>374 × 210 (78.540 tiles • 16:9 mapa.jpg)</option>
-            <option value="314x250">314 × 250 (78.500 tiles exatos • 5:4)</option>
-            <option value="280x280">280 × 280 (78.400 tiles • quadrado)</option>
-          </select>
-        </label>
-
-        <label class="field">
-          <span>Estilo Visual</span>
-          <select id="selectStyle">
-            <option value="contour" selected>Contorno P&B (estilo mapa.jpg)</option>
-            <option value="atlas">Atlas Colorido (Biomas + Reinos)</option>
-            <option value="parchment">Pergaminho Medieval</option>
-          </select>
-        </label>
-
-        <div class="row-2">
-          <label class="field">
-            <span>Reinos</span>
-            <select id="inputKingdoms">
-              <option value="3">3</option>
-              <option value="4">4</option>
-              <option value="5" selected>5</option>
-              <option value="6">6</option>
-            </select>
-          </label>
-          <label class="field">
-            <span>Rios / Canais</span>
-            <select id="inputRivers">
-              <option value="0">0</option>
-              <option value="4">4</option>
-              <option value="7" selected>7</option>
-              <option value="10">10</option>
-            </select>
-          </label>
-        </div>
-
-        <button id="btnGenerate" class="btn btn-primary" type="button">Gerar Novo Mapa</button>
-      </section>
-
-      <section class="card">
-        <h2>Importar Desenho (ex.: mapa.jpg)</h2>
-        <label class="btn file-btn" style="width:100%;">
-          Selecionar imagem P&amp;B
-          <input id="fileImportMap" type="file" accept="image/*" />
-        </label>
-        <div id="importControls" class="hidden" style="display:flex;flex-direction:column;gap:7px;">
-          <label class="field">
-            <span>Sensibilidade do traço: <strong id="thresholdVal">215</strong></span>
-            <input id="inputThreshold" type="range" min="110" max="248" value="215" />
-          </label>
-          <button id="btnClearImport" class="btn btn-sm" type="button">Voltar ao Procedural</button>
-        </div>
-        <p class="note">
-          Converte diretamente seu <strong>mapa.jpg</strong> em tiles jogáveis (oceano por <em>flood-fill</em> nas bordas + rios/biomas/reinos).
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>Camadas</h2>
-        <div class="checks">
-          <label><input id="toggleBorders" type="checkbox" /> Reinos e Fronteiras</label>
-          <label><input id="toggleSettlements" type="checkbox" /> Capitais, Vilas, Portos e Bandidos</label>
-          <label><input id="toggleGrid" type="checkbox" /> Grade de tiles (aparece com zoom ≥ 5×)</label>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2>Estatísticas &amp; Reinos</h2>
-        <div id="mapStats" class="stats"></div>
-        <div id="kingdomLegend" class="kingdom-list"></div>
-      </section>
-    </aside>
+  <main class="map-wrap">
+    <canvas id="worldCanvas" width="960" height="520"></canvas>
   </main>
 
-  <script src="./js/worldgen.js" defer></script>
+  <script src="./js/session-bridge.js" defer></script>
   <script defer>
     window.addEventListener('DOMContentLoaded', () => {
-      const WG = window.CDR_WORLDGEN;
+      const BRIDGE = window.CDR_BRIDGE;
       const canvas = document.getElementById('worldCanvas');
       const ctx = canvas.getContext('2d');
-      const canvasWrap = document.getElementById('canvasWrap');
-      const offscreen = document.createElement('canvas');
-      const offCtx = offscreen.getContext('2d');
+      const inputSeed = document.getElementById('inputSeed');
 
-      const app = {
-        world: null,
-        importedSource: null, // { canvas, w, h, name }
-        view: { x: 0, y: 0, scale: 2, w: 800, h: 500 },
-        drag: { active: false, sx: 0, sy: 0, ox: 0, oy: 0 },
+      const urlSeed = new URLSearchParams(window.location.search).get('seed');
+      const hero = BRIDGE ? BRIDGE.getActiveHero() : {
+        name: 'Comandante', kingdomId: 'norte', colorHex: '#3b82f6', level: 1, seed: 20261223,
+        derived: { maxHp: 160, defense: 15, damage: 30, speed: 4.8, morale: 80, troopLimit: 45 },
+        fromLobby: false, roomCode: null, equipment: {},
       };
 
-      function getOpts() {
-        const [wStr, hStr] = document.getElementById('selectSize').value.split('x');
-        return {
-          width: Number(wStr),
-          height: Number(hStr),
-          seed: Number(document.getElementById('inputSeed').value) || 20261223,
-          kingdoms: Number(document.getElementById('inputKingdoms').value) || 5,
-          rivers: Number(document.getElementById('inputRivers').value) || 7,
-          threshold: Number(document.getElementById('inputThreshold').value) || 215,
-          style: document.getElementById('selectStyle').value,
-          showBorders: document.getElementById('toggleBorders').checked,
-          showSettlements: document.getElementById('toggleSettlements').checked,
-          showGrid: document.getElementById('toggleGrid').checked,
+      const initialSeed = (urlSeed && Number(urlSeed) > 0)
+        ? (Number(urlSeed) >>> 0)
+        : (Number(hero.seed) || 20261223);
+      inputSeed.value = String(initialSeed);
+
+      let settlements = [];
+      let enemies = [];
+      let player = { x: 180, y: 260, targetX: 180, targetY: 260 };
+
+      function seededRand(seed) {
+        let s = (Number(seed) >>> 0) || 1;
+        return () => {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
         };
       }
 
-      function resizeCanvas() {
-        const rect = canvasWrap.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const cw = Math.max(280, Math.floor(rect.width));
-        const ch = Math.max(280, Math.floor(rect.height));
-        canvas.width = Math.floor(cw * dpr);
-        canvas.height = Math.floor(ch * dpr);
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        app.view.w = cw;
-        app.view.h = ch;
-      }
+      function rebuildWorld(resetPos = false) {
+        const seed = (Number(inputSeed.value) >>> 0) || 20261223;
+        const rng = seededRand(seed);
+        const names = ['Vila do Norte', 'Porto Solar', 'Forte Costeiro', 'Torre das Ilhas', 'Marca Ocidental', 'Boreal'];
+        const colors = ['#3b82f6', '#d4a44d', '#10b981', '#a855f7', '#ef4444', '#06b6d4'];
 
-      function fitView() {
-        if (!app.world) return;
-        const sx = (app.view.w - 20) / app.world.width;
-        const sy = (app.view.h - 20) / app.world.height;
-        app.view.scale = Math.max(0.4, Math.min(sx, sy));
-        app.view.x = (app.view.w - app.world.width * app.view.scale) / 2;
-        app.view.y = (app.view.h - app.world.height * app.view.scale) / 2;
-        draw();
-      }
+        settlements = names.map((name, i) => ({
+          name,
+          color: colors[i % colors.length],
+          x: 120 + rng() * (canvas.width - 240),
+          y: 80 + rng() * (canvas.height - 160),
+        }));
 
-      function rebakeOffscreen() {
-        if (!app.world) return;
-        const opts = getOpts();
-        offscreen.width = app.world.width * 2;
-        offscreen.height = app.world.height * 2;
-        const img = WG.renderToImageData(offCtx, app.world, {
-          style: opts.style,
-          showBorders: opts.showBorders,
-        });
-        offCtx.putImageData(img, 0, 0);
-      }
+        enemies = Array.from({ length: 4 }, (_, i) => ({
+          id: `band-${i + 1}`,
+          name: `Bando de Saqueadores #${i + 1}`,
+          troops: Math.max(8, Math.round(hero.derived.troopLimit * (0.35 + rng() * 0.35))),
+          tier: 1 + (i % 2),
+          x: 340 + rng() * (canvas.width - 420),
+          y: 70 + rng() * (canvas.height - 140),
+        }));
 
-      function updateSidebar() {
-        const st = app.world.stats;
-        document.getElementById('mapStats').innerHTML = `
-          <div class="stat"><small>Tiles Totais</small><strong>${st.total.toLocaleString('pt-BR')}</strong></div>
-          <div class="stat"><small>Terra</small><strong>${st.land.toLocaleString('pt-BR')}</strong></div>
-          <div class="stat"><small>Oceano</small><strong>${st.water.toLocaleString('pt-BR')}</strong></div>
-          <div class="stat"><small>Rios / Canais</small><strong>${st.river.toLocaleString('pt-BR')}</strong></div>
-        `;
-        document.getElementById('kingdomLegend').innerHTML = app.world.kingdoms.map((k) => `
-          <div class="kingdom-item">
-            <span><i class="swatch" style="background:${k.hex}"></i>${k.name}</span>
-            <small>${k.tiles.toLocaleString('pt-BR')} tiles</small>
-          </div>
-        `).join('');
-      }
-
-      function rebuildWorld(resetCamera) {
-        const t0 = performance.now();
-        const opts = getOpts();
-        if (app.importedSource) {
-          const s = app.importedSource;
-          const sCtx = s.canvas.getContext('2d');
-          const imgData = sCtx.getImageData(0, 0, s.w, s.h);
-          app.world = WG.importContourImage(imgData, s.w, s.h, opts);
-        } else {
-          app.world = WG.generateWorld(opts);
+        if (resetPos) {
+          player = { x: 140, y: canvas.height * 0.5, targetX: 140, targetY: canvas.height * 0.5 };
         }
-        rebakeOffscreen();
-        updateSidebar();
-        if (resetCamera) fitView();
-        else draw();
-        const ms = Math.round(performance.now() - t0);
-        const srcLabel = app.importedSource ? `Importado (${app.importedSource.name})` : `Seed ${opts.seed}`;
-        document.getElementById('genStatus').textContent =
-          `${srcLabel} • ${app.world.width}×${app.world.height} (${app.world.stats.total.toLocaleString('pt-BR')} tiles) • ${app.world.settlements.length} pontos • gerado em ${ms} ms`;
+      }
+
+      function triggerBattle(enemy) {
+        if (BRIDGE) {
+          BRIDGE.startBattleFromMap(enemy);
+        } else {
+          window.location.href = './index.html';
+        }
       }
 
       function draw() {
-        if (!app.world) return;
-        const opts = getOpts();
-        const { x, y, scale, w, h } = app.view;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        ctx.fillStyle = opts.style === 'contour' ? '#ecebe6' : (opts.style === 'parchment' ? '#c2b498' : '#18385c');
-        ctx.fillRect(0, 0, w, h);
-
-        ctx.imageSmoothingEnabled = scale < 4;
-        ctx.drawImage(offscreen, x, y, app.world.width * scale, app.world.height * scale);
-
-        // Grade visível apenas ao aproximar bem o zoom
-        if (opts.showGrid && scale >= 5) {
-          const x0 = Math.max(0, Math.floor(-x / scale));
-          const y0 = Math.max(0, Math.floor(-y / scale));
-          const x1 = Math.min(app.world.width, Math.ceil((w - x) / scale));
-          const y1 = Math.min(app.world.height, Math.ceil((h - y) / scale));
-          ctx.strokeStyle = opts.style === 'contour' ? 'rgba(0,0,0,0.16)' : 'rgba(255,255,255,0.16)';
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          for (let gx = x0; gx <= x1; gx++) {
-            const sx = x + gx * scale;
-            ctx.moveTo(sx, y + y0 * scale);
-            ctx.lineTo(sx, y + y1 * scale);
-          }
-          for (let gy = y0; gy <= y1; gy++) {
-            const sy = y + gy * scale;
-            ctx.moveTo(x + x0 * scale, sy);
-            ctx.lineTo(x + x1 * scale, sy);
-          }
-          ctx.stroke();
-        }
+        // Estrada principal
+        ctx.strokeStyle = '#6f5c43';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        settlements.forEach((s, i) => {
+          if (i === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+        });
+        ctx.stroke();
 
         // Assentamentos
-        if (opts.showSettlements) {
-          for (let i = 0; i < app.world.settlements.length; i++) {
-            const s = app.world.settlements[i];
-            const sx = x + (s.x + 0.5) * scale;
-            const sy = y + (s.y + 0.5) * scale;
-            if (sx < -40 || sy < -40 || sx > w + 40 || sy > h + 40) continue;
+        settlements.forEach((s) => {
+          ctx.fillStyle = s.color;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 11, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#efe6d5';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
 
-            if (s.type === 'capital') {
-              ctx.fillStyle = '#d4a44d';
-              ctx.strokeStyle = '#14100b';
-              ctx.lineWidth = 2;
-              ctx.beginPath();
-              ctx.arc(sx, sy, Math.max(5, Math.min(9, scale * 1.4)), 0, Math.PI * 2);
-              ctx.fill();
-              ctx.stroke();
-              if (scale >= 1.6) {
-                ctx.font = 'bold 11px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-                ctx.lineWidth = 3;
-                ctx.strokeText(s.name, sx, sy - 10);
-                ctx.fillStyle = '#1a140d';
-                ctx.fillText(s.name, sx, sy - 10);
-              }
-            } else if (s.type === 'port') {
-              ctx.fillStyle = '#3b82f6';
-              ctx.strokeStyle = '#111';
-              ctx.lineWidth = 1.5;
-              ctx.fillRect(sx - 3.5, sy - 3.5, 7, 7);
-              ctx.strokeRect(sx - 3.5, sy - 3.5, 7, 7);
-            } else if (s.type === 'bandit') {
-              ctx.fillStyle = '#dc2626';
-              ctx.strokeStyle = '#111';
-              ctx.lineWidth = 1.5;
-              ctx.beginPath();
-              ctx.moveTo(sx, sy - 5);
-              ctx.lineTo(sx + 4.5, sy + 4);
-              ctx.lineTo(sx - 4.5, sy + 4);
-              ctx.closePath();
-              ctx.fill();
-              ctx.stroke();
-            } else {
-              ctx.fillStyle = '#efe6d5';
-              ctx.strokeStyle = '#222';
-              ctx.lineWidth = 1.2;
-              ctx.beginPath();
-              ctx.arc(sx, sy, 3.2, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.stroke();
-            }
+          ctx.fillStyle = '#efe6d5';
+          ctx.font = '12px sans-serif';
+          ctx.fillText(s.name, s.x - 32, s.y - 16);
+        });
+
+        // Bandos inimigos
+        enemies.forEach((en) => {
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.moveTo(en.x, en.y - 11);
+          ctx.lineTo(en.x + 11, en.y + 9);
+          ctx.lineTo(en.x - 11, en.y + 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#fca5a5';
+          ctx.font = '11px sans-serif';
+          ctx.fillText(`${en.name} (${en.troops})`, en.x - 42, en.y + 22);
+        });
+
+        // Jogador / Herói
+        ctx.fillStyle = hero.colorHex;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(`${hero.name} (Nv.${hero.level})`, player.x - 36, player.y - 20);
+      }
+
+      function step() {
+        const speed = 1.2 + hero.derived.speed * 0.45;
+        const dx = player.targetX - player.x;
+        const dy = player.targetY - player.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 1.5) {
+          player.x += (dx / dist) * Math.min(speed, dist);
+          player.y += (dy / dist) * Math.min(speed, dist);
+        }
+
+        for (const en of enemies) {
+          if (Math.hypot(en.x - player.x, en.y - player.y) < 22) {
+            triggerBattle(en);
+            return;
           }
         }
+        draw();
+        requestAnimationFrame(step);
       }
 
-      function zoomAt(mx, my, factor) {
-        const wx = (mx - app.view.x) / app.view.scale;
-        const wy = (my - app.view.y) / app.view.scale;
-        app.view.scale = Math.max(0.4, Math.min(18, app.view.scale * factor));
-        app.view.x = mx - wx * app.view.scale;
-        app.view.y = my - wy * app.view.scale;
-        draw();
-      }
-
-      // Eventos de câmera e mouse
-      canvasWrap.addEventListener('mousedown', (ev) => {
-        if (ev.target.closest('.zoom-bar')) return;
-        app.drag.active = true;
-        app.drag.sx = ev.clientX;
-        app.drag.sy = ev.clientY;
-        app.drag.ox = app.view.x;
-        app.drag.oy = app.view.y;
-        canvasWrap.classList.add('dragging');
-      });
-      window.addEventListener('mousemove', (ev) => {
-        if (app.drag.active) {
-          app.view.x = app.drag.ox + (ev.clientX - app.drag.sx);
-          app.view.y = app.drag.oy + (ev.clientY - app.drag.sy);
-          draw();
-        }
-      });
-      window.addEventListener('mouseup', () => {
-        app.drag.active = false;
-        canvasWrap.classList.remove('dragging');
-      });
-      canvas.addEventListener('wheel', (ev) => {
-        ev.preventDefault();
+      canvas.addEventListener('click', (ev) => {
         const rect = canvas.getBoundingClientRect();
-        const mx = ev.clientX - rect.left;
-        const my = ev.clientY - rect.top;
-        zoomAt(mx, my, ev.deltaY < 0 ? 1.18 : 0.85);
-      }, { passive: false });
-
-      canvas.addEventListener('mousemove', (ev) => {
-        if (!app.world || app.drag.active) return;
-        const rect = canvas.getBoundingClientRect();
-        const tx = Math.floor((ev.clientX - rect.left - app.view.x) / app.view.scale);
-        const ty = Math.floor((ev.clientY - rect.top - app.view.y) / app.view.scale);
-        const info = document.getElementById('hoverInfo');
-        if (tx < 0 || ty < 0 || tx >= app.world.width || ty >= app.world.height) {
-          info.textContent = 'Fora do mapa';
-          return;
-        }
-        const idx = ty * app.world.width + tx;
-        const b = WG.BIOMES[app.world.biome[idx]];
-        const kId = app.world.kingdom ? app.world.kingdom[idx] : 0;
-        const kObj = app.world.kingdoms.find((k) => k.id === kId);
-        const kTxt = kObj ? ` • ${kObj.name}` : '';
-        const near = app.world.settlements.find((s) => Math.abs(s.x - tx) <= 2 && Math.abs(s.y - ty) <= 2);
-        const sTxt = near ? ` • ${near.name} (${near.type})` : '';
-        info.textContent = `(${tx}, ${ty}) • ${b.name}${b.walkable ? ` • custo ${b.cost}` : ' • intransponível'}${kTxt}${sTxt}`;
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        player.targetX = (ev.clientX - rect.left) * scaleX;
+        player.targetY = (ev.clientY - rect.top) * scaleY;
       });
 
-      // Controles
-      document.getElementById('btnZoomIn').addEventListener('click', () => zoomAt(app.view.w / 2, app.view.h / 2, 1.35));
-      document.getElementById('btnZoomOut').addEventListener('click', () => zoomAt(app.view.w / 2, app.view.h / 2, 0.74));
-      document.getElementById('btnFit').addEventListener('click', fitView);
-
-      document.getElementById('btnGenerate').addEventListener('click', () => rebuildWorld(false));
-      document.getElementById('btnRandomSeed').addEventListener('click', () => {
-        document.getElementById('inputSeed').value = String(Math.floor(Math.random() * 99999999) + 1);
-        rebuildWorld(false);
-      });
-      const urlSeed = new URLSearchParams(window.location.search).get('seed');
-if (urlSeed && Number(urlSeed) > 0) {
-  document.getElementById('inputSeed').value = String(Number(urlSeed) >>> 0);
-}
-      document.getElementById('selectSize').addEventListener('change', () => rebuildWorld(true));
-      document.getElementById('inputKingdoms').addEventListener('change', () => rebuildWorld(false));
-      document.getElementById('inputRivers').addEventListener('change', () => rebuildWorld(false));
-      document.getElementById('selectStyle').addEventListener('change', () => {
-        const st = document.getElementById('selectStyle').value;
-        if (st !== 'contour') {
-          document.getElementById('toggleBorders').checked = true;
-          document.getElementById('toggleSettlements').checked = true;
-        }
-        rebakeOffscreen();
-        draw();
-      });
-      document.getElementById('toggleBorders').addEventListener('change', () => { rebakeOffscreen(); draw(); });
-      document.getElementById('toggleSettlements').addEventListener('change', draw);
-      document.getElementById('toggleGrid').addEventListener('change', draw);
-
-      // Importação de imagem (ex.: mapa.jpg)
-      document.getElementById('fileImportMap').addEventListener('change', (ev) => {
-        const file = ev.target.files && ev.target.files[0];
-        if (!file) return;
-        const url = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = () => {
-          const maxW = 1400;
-          const ratio = Math.min(1, maxW / img.width);
-          const sw = Math.max(64, Math.floor(img.width * ratio));
-          const sh = Math.max(64, Math.floor(img.height * ratio));
-          const tmp = document.createElement('canvas');
-          tmp.width = sw;
-          tmp.height = sh;
-          const tCtx = tmp.getContext('2d');
-          tCtx.fillStyle = '#ffffff';
-          tCtx.fillRect(0, 0, sw, sh);
-          tCtx.drawImage(img, 0, 0, sw, sh);
-          URL.revokeObjectURL(url);
-
-          app.importedSource = { canvas: tmp, w: sw, h: sh, name: file.name };
-          document.getElementById('importControls').classList.remove('hidden');
-          rebuildWorld(true);
-        };
-        img.src = url;
-      });
-      document.getElementById('inputThreshold').addEventListener('input', (ev) => {
-        document.getElementById('thresholdVal').textContent = ev.target.value;
-      });
-      document.getElementById('inputThreshold').addEventListener('change', () => {
-        if (app.importedSource) rebuildWorld(false);
-      });
-      document.getElementById('btnClearImport').addEventListener('click', () => {
-        app.importedSource = null;
-        document.getElementById('importControls').classList.add('hidden');
-        document.getElementById('fileImportMap').value = '';
-        rebuildWorld(true);
+      window.addEventListener('keydown', (ev) => {
+        if (['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+        const delta = 28 + hero.derived.speed * 4;
+        const k = ev.key.toLowerCase();
+        if (k === 'w' || k === 'arrowup') player.targetY = Math.max(20, player.y - delta);
+        else if (k === 's' || k === 'arrowdown') player.targetY = Math.min(canvas.height - 20, player.y + delta);
+        else if (k === 'a' || k === 'arrowleft') player.targetX = Math.max(20, player.x - delta);
+        else if (k === 'd' || k === 'arrowright') player.targetX = Math.min(canvas.width - 20, player.x + delta);
       });
 
-      // Exportação PNG e JSON compacto (RLE)
-      document.getElementById('btnExportPng').addEventListener('click', () => {
-        const a = document.createElement('a');
-        a.download = `mapa-cronicas-${app.world.seed}.png`;
-        a.href = offscreen.toDataURL('image/png');
-        a.click();
-      });
-      document.getElementById('btnExportJson').addEventListener('click', () => {
-        const payload = {
-          version: 1,
-          source: app.world.source,
-          seed: app.world.seed,
-          width: app.world.width,
-          height: app.world.height,
-          biomeRle: WG.encodeBiomeRle(app.world.biome),
-          kingdoms: app.world.kingdoms,
-          settlements: app.world.settlements,
-        };
-        const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.download = `mapa-cronicas-${app.world.seed}.json`;
-        a.href = url;
-        a.click();
-        URL.revokeObjectURL(url);
+      document.getElementById('btnRebuildMap').addEventListener('click', () => rebuildWorld(false));
+
+      // HUD do herói + botão de batalha imediata
+      const hud = document.createElement('div');
+      hud.style.cssText = [
+        'position:fixed', 'left:14px', 'bottom:14px', 'z-index:30',
+        'background:#201b16ee', `border:1px solid ${hero.colorHex}`,
+        'border-radius:10px', 'padding:10px 14px', 'color:#efe6d5',
+        'font:13px/1.35 system-ui,sans-serif', 'display:flex', 'align-items:center', 'gap:12px',
+      ].join(';');
+      hud.innerHTML = `
+        <div>
+          <strong style="color:${hero.colorHex};">${hero.name}</strong> • Nv.${hero.level} • Vel ${hero.derived.speed}
+          <div style="font-size:11px;color:#b0a28c;">
+            ${hero.fromLobby ? `Sala ${hero.roomCode || '-'} • HP ${hero.derived.maxHp} • Tropas ${hero.derived.troopLimit}` : 'Modo livre (sem lobby)'}
+          </div>
+        </div>
+        <button id="btnMapEngageBattle" type="button" style="
+          background:linear-gradient(180deg,#c2913a,#8e6520);border:1px solid #d4a44d;
+          color:#16110b;font-weight:700;border-radius:7px;padding:7px 12px;cursor:pointer;
+        ">⚔️ Entrar em Batalha</button>
+      `;
+      document.body.appendChild(hud);
+      document.getElementById('btnMapEngageBattle').addEventListener('click', () => {
+        triggerBattle(enemies[0] || { name: 'Bando da Estrada', troops: 12, tier: 1 });
       });
 
-      window.addEventListener('resize', () => {
-        resizeCanvas();
-        draw();
-      });
-
-      resizeCanvas();
       rebuildWorld(true);
+      requestAnimationFrame(step);
     });
   </script>
 </body>
