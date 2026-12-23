@@ -64,17 +64,114 @@
   <canvas id="mapCanvas" width="768" height="576"></canvas>
 
   <script>
-    // =========================================================================
-    // 1. CONFIGURAÇÃO DE TILES (SUBSTITUA PELOS CAMINHOS DAS SUAS IMAGENS 1x1)
-    // =========================================================================
-    const TILES = {
-      grama:    'assets/grama.png',
-      estrada:  'assets/estrada.png',
-      floresta: 'assets/floresta.png', // árvores (obstáculo com custo alto)
-      montanha: 'assets/montanha.png', // intransponível
-      agua:     'assets/agua.png',     // intransponível
-    };
 
+    // =========================================================================
+// 1. CONFIGURAÇÃO DE TILES (3 VARIAÇÕES DE GRAMA EM assets/)
+// =========================================================================
+const TILES = {
+  grama: [
+    'assets/grama_1.png',
+    'assets/grama_2.png',
+    'assets/grama_3.png',
+  ],
+  gramaFallback: 'assets/grama.png',
+  estrada:  'assets/estrada.png',
+  floresta: 'assets/floresta.png',
+  montanha: 'assets/montanha.png',
+  agua:     'assets/agua.png',
+};
+
+const WORLD_SEED = 20261223;
+
+const tileImages = {
+  grama: [],
+  gramaFallback: null,
+  estrada: null,
+  floresta: null,
+  montanha: null,
+  agua: null,
+};
+
+const tileLoaded = {
+  grama: [],
+  gramaFallback: false,
+  estrada: false,
+  floresta: false,
+  montanha: false,
+  agua: false,
+};
+
+function attachImage(src, onReady) {
+  const img = new Image();
+  img.onload = () => onReady(img, true);
+  img.onerror = () => onReady(img, false);
+  img.src = src;
+  return img;
+}
+
+function loadTileTextures() {
+  const grassList = Array.isArray(TILES.grama) ? TILES.grama : [TILES.grama];
+  tileImages.grama = grassList.map((src, idx) => {
+    tileLoaded.grama[idx] = false;
+    return attachImage(src, (_, ok) => {
+      tileLoaded.grama[idx] = ok;
+      if (ok) draw();
+    });
+  });
+
+  if (TILES.gramaFallback) {
+    tileImages.gramaFallback = attachImage(TILES.gramaFallback, (_, ok) => {
+      tileLoaded.gramaFallback = ok;
+      if (ok) draw();
+    });
+  }
+
+  for (const key of ['estrada', 'floresta', 'montanha', 'agua']) {
+    tileLoaded[key] = false;
+    tileImages[key] = attachImage(TILES[key], (_, ok) => {
+      tileLoaded[key] = ok;
+      if (ok) draw();
+    });
+  }
+}
+
+function grassVariantIndex(x, y, count, seed = WORLD_SEED) {
+  if (count <= 1) return 0;
+  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed | 0, 1442695041)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return (h >>> 16) % count;
+}
+
+function drawTerrainTile(terrain, x, y, px, py) {
+  if (terrain === 'grama') {
+    const variants = tileImages.grama || [];
+    if (variants.length > 0) {
+      const vIdx = grassVariantIndex(x, y, variants.length);
+      if (tileLoaded.grama[vIdx]) {
+        ctx.drawImage(variants[vIdx], px, py, TILE_SIZE, TILE_SIZE);
+        return;
+      }
+      const firstOk = tileLoaded.grama.findIndex(Boolean);
+      if (firstOk !== -1) {
+        ctx.drawImage(variants[firstOk], px, py, TILE_SIZE, TILE_SIZE);
+        return;
+      }
+    }
+    if (tileLoaded.gramaFallback && tileImages.gramaFallback) {
+      ctx.drawImage(tileImages.gramaFallback, px, py, TILE_SIZE, TILE_SIZE);
+      return;
+    }
+    drawFallbackTile('grama', px, py);
+    return;
+  }
+
+  if (tileLoaded[terrain] && tileImages[terrain]) {
+    ctx.drawImage(tileImages[terrain], px, py, TILE_SIZE, TILE_SIZE);
+    return;
+  }
+  drawFallbackTile(terrain, px, py);
+}
+    
     const TERRAIN_COST = {
       grama:    1,
       estrada:  0.5,
