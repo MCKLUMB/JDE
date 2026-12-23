@@ -1,43 +1,3 @@
-<!doctype html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Mapa em Grade 2D — Movimento por MP</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: #141210;
-      color: #efe6d5;
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-      padding: 16px;
-    }
-    .toolbar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      justify-content: center;
-    }
-    button {
-      background: #27221c;
-      color: #efe6d5;
-      border: 1px solid #5a4935;
-      border-radius: 6px;
-      padding: 8px 12px;
-      font-size: 14px;
-      cursor: pointer;
-    }
-    button:hover { background: #372f25; }
-    button.active { border-color: #e2b456; background: #3f321e; }
-    .hud {
-      font-size: 14px;
-      color: #d8ccb8;
-      background: #1e1a16;
       border: 1px solid #3c3227;
       border-radius: 6px;
       padding: 8px 14px;
@@ -64,114 +24,22 @@
   <canvas id="mapCanvas" width="768" height="576"></canvas>
 
   <script>
-
     // =========================================================================
-// 1. CONFIGURAÇÃO DE TILES (3 VARIAÇÕES DE GRAMA EM assets/)
-// =========================================================================
-const TILES = {
-  grama: [
-    'assets/grama_1.png',
-    'assets/grama_2.png',
-    'assets/grama_3.png',
-  ],
-  gramaFallback: 'assets/grama.png',
-  estrada:  'assets/estrada.png',
-  floresta: 'assets/floresta.png',
-  montanha: 'assets/montanha.png',
-  agua:     'assets/agua.png',
-};
+    // 1. CONFIGURAÇÃO DE TILES (3 VARIAÇÕES DE GRAMA + FALLBACK EM assets/)
+    // =========================================================================
+    const TILES = {
+      grama: [
+        'assets/grama_1.png',
+        'assets/grama_2.png',
+        'assets/grama_3.png',
+      ],
+      gramaFallback: 'assets/grama.png',
+      estrada:  'assets/estrada.png',
+      floresta: 'assets/floresta.png',
+      montanha: 'assets/montanha.png',
+      agua:     'assets/agua.png',
+    };
 
-const WORLD_SEED = 20261223;
-
-const tileImages = {
-  grama: [],
-  gramaFallback: null,
-  estrada: null,
-  floresta: null,
-  montanha: null,
-  agua: null,
-};
-
-const tileLoaded = {
-  grama: [],
-  gramaFallback: false,
-  estrada: false,
-  floresta: false,
-  montanha: false,
-  agua: false,
-};
-
-function attachImage(src, onReady) {
-  const img = new Image();
-  img.onload = () => onReady(img, true);
-  img.onerror = () => onReady(img, false);
-  img.src = src;
-  return img;
-}
-
-function loadTileTextures() {
-  const grassList = Array.isArray(TILES.grama) ? TILES.grama : [TILES.grama];
-  tileImages.grama = grassList.map((src, idx) => {
-    tileLoaded.grama[idx] = false;
-    return attachImage(src, (_, ok) => {
-      tileLoaded.grama[idx] = ok;
-      if (ok) draw();
-    });
-  });
-
-  if (TILES.gramaFallback) {
-    tileImages.gramaFallback = attachImage(TILES.gramaFallback, (_, ok) => {
-      tileLoaded.gramaFallback = ok;
-      if (ok) draw();
-    });
-  }
-
-  for (const key of ['estrada', 'floresta', 'montanha', 'agua']) {
-    tileLoaded[key] = false;
-    tileImages[key] = attachImage(TILES[key], (_, ok) => {
-      tileLoaded[key] = ok;
-      if (ok) draw();
-    });
-  }
-}
-
-function grassVariantIndex(x, y, count, seed = WORLD_SEED) {
-  if (count <= 1) return 0;
-  let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed | 0, 1442695041)) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return (h >>> 16) % count;
-}
-
-function drawTerrainTile(terrain, x, y, px, py) {
-  if (terrain === 'grama') {
-    const variants = tileImages.grama || [];
-    if (variants.length > 0) {
-      const vIdx = grassVariantIndex(x, y, variants.length);
-      if (tileLoaded.grama[vIdx]) {
-        ctx.drawImage(variants[vIdx], px, py, TILE_SIZE, TILE_SIZE);
-        return;
-      }
-      const firstOk = tileLoaded.grama.findIndex(Boolean);
-      if (firstOk !== -1) {
-        ctx.drawImage(variants[firstOk], px, py, TILE_SIZE, TILE_SIZE);
-        return;
-      }
-    }
-    if (tileLoaded.gramaFallback && tileImages.gramaFallback) {
-      ctx.drawImage(tileImages.gramaFallback, px, py, TILE_SIZE, TILE_SIZE);
-      return;
-    }
-    drawFallbackTile('grama', px, py);
-    return;
-  }
-
-  if (tileLoaded[terrain] && tileImages[terrain]) {
-    ctx.drawImage(tileImages[terrain], px, py, TILE_SIZE, TILE_SIZE);
-    return;
-  }
-  drawFallbackTile(terrain, px, py);
-}
-    
     const TERRAIN_COST = {
       grama:    1,
       estrada:  0.5,
@@ -180,6 +48,7 @@ function drawTerrainTile(terrain, x, y, px, py) {
       agua:     Infinity,
     };
 
+    const WORLD_SEED = 20261223;
     const TILE_SIZE = 48;
     const ROWS = 12;
     const COLS = 16;
@@ -218,25 +87,65 @@ function drawTerrainTile(terrain, x, y, px, py) {
     }
 
     // =========================================================================
-    // CARREGAMENTO DE TEXTURAS EXTERNAS (COM FALLBACK PROCEDURAL)
+    // CARREGAMENTO DE TEXTURAS EXTERNAS (3 VARIAÇÕES DE GRAMA + FALLBACK)
     // =========================================================================
-    const tileImages = {};
-    const tileLoaded = {};
+    const tileImages = {
+      grama: [],
+      gramaFallback: null,
+      estrada: null,
+      floresta: null,
+      montanha: null,
+      agua: null,
+    };
+
+    const tileLoaded = {
+      grama: [],
+      gramaFallback: false,
+      estrada: false,
+      floresta: false,
+      montanha: false,
+      agua: false,
+    };
+
+    function attachImage(src, onReady) {
+      const img = new Image();
+      img.onload = () => onReady(img, true);
+      img.onerror = () => onReady(img, false);
+      img.src = src;
+      return img;
+    }
 
     function loadTileTextures() {
-      for (const [key, src] of Object.entries(TILES)) {
-        const img = new Image();
-        tileLoaded[key] = false;
-        img.onload = () => {
-          tileLoaded[key] = true;
-          draw();
-        };
-        img.onerror = () => {
-          tileLoaded[key] = false;
-        };
-        img.src = src;
-        tileImages[key] = img;
+      const grassList = Array.isArray(TILES.grama) ? TILES.grama : [TILES.grama];
+      tileImages.grama = grassList.map((src, idx) => {
+        tileLoaded.grama[idx] = false;
+        return attachImage(src, (_, ok) => {
+          tileLoaded.grama[idx] = ok;
+          if (ok) draw();
+        });
+      });
+
+      if (TILES.gramaFallback) {
+        tileImages.gramaFallback = attachImage(TILES.gramaFallback, (_, ok) => {
+          tileLoaded.gramaFallback = ok;
+          if (ok) draw();
+        });
       }
+
+      for (const key of ['estrada', 'floresta', 'montanha', 'agua']) {
+        tileLoaded[key] = false;
+        tileImages[key] = attachImage(TILES[key], (_, ok) => {
+          tileLoaded[key] = ok;
+          if (ok) draw();
+        });
+      }
+    }
+
+    function grassVariantIndex(x, y, count, seed = WORLD_SEED) {
+      if (count <= 1) return 0;
+      let h = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed | 0, 1442695041)) >>> 0;
+      h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+      return (h >>> 16) % count;
     }
 
     // =========================================================================
@@ -364,14 +273,30 @@ function drawTerrainTile(terrain, x, y, px, py) {
     // =========================================================================
     // RENDERIZAÇÃO
     // =========================================================================
-    function drawFallbackTile(terrain, px, py) {
+    function drawFallbackTile(terrain, x, y, px, py) {
+      const grassPalette = ['#4b7a3f', '#447239', '#538246'];
       const colors = {
-        grama: '#4b7a3f',
         estrada: '#b99b6b',
         floresta: '#28522e',
         montanha: '#6b7280',
         agua: '#1d4ed8',
       };
+
+      if (terrain === 'grama') {
+        const vIdx = grassVariantIndex(x, y, grassPalette.length);
+        ctx.fillStyle = grassPalette[vIdx];
+        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+        ctx.fillStyle = 'rgba(20, 35, 18, 0.22)';
+        if (vIdx === 1) {
+          ctx.fillRect(px + 10, py + 14, 5, 5);
+          ctx.fillRect(px + 29, py + 28, 4, 4);
+        } else if (vIdx === 2) {
+          ctx.fillStyle = 'rgba(235, 224, 175, 0.35)';
+          ctx.fillRect(px + 18, py + 18, 4, 4);
+        }
+        return;
+      }
+
       ctx.fillStyle = colors[terrain] || '#333';
       ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
 
@@ -391,6 +316,36 @@ function drawTerrainTile(terrain, x, y, px, py) {
       }
     }
 
+    function drawTerrainTile(terrain, x, y, px, py) {
+      if (terrain === 'grama') {
+        const variants = tileImages.grama || [];
+        if (variants.length > 0) {
+          const vIdx = grassVariantIndex(x, y, variants.length);
+          if (tileLoaded.grama[vIdx]) {
+            ctx.drawImage(variants[vIdx], px, py, TILE_SIZE, TILE_SIZE);
+            return;
+          }
+          const firstOk = tileLoaded.grama.findIndex(Boolean);
+          if (firstOk !== -1) {
+            ctx.drawImage(variants[firstOk], px, py, TILE_SIZE, TILE_SIZE);
+            return;
+          }
+        }
+        if (tileLoaded.gramaFallback && tileImages.gramaFallback) {
+          ctx.drawImage(tileImages.gramaFallback, px, py, TILE_SIZE, TILE_SIZE);
+          return;
+        }
+        drawFallbackTile('grama', x, y, px, py);
+        return;
+      }
+
+      if (tileLoaded[terrain] && tileImages[terrain]) {
+        ctx.drawImage(tileImages[terrain], px, py, TILE_SIZE, TILE_SIZE);
+        return;
+      }
+      drawFallbackTile(terrain, x, y, px, py);
+    }
+
     function draw() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
@@ -400,11 +355,7 @@ function drawTerrainTile(terrain, x, y, px, py) {
           const px = x * TILE_SIZE;
           const py = y * TILE_SIZE;
 
-          if (tileLoaded[terrain]) {
-            ctx.drawImage(tileImages[terrain], px, py, TILE_SIZE, TILE_SIZE);
-          } else {
-            drawFallbackTile(terrain, px, py);
-          }
+          drawTerrainTile(terrain, x, y, px, py);
 
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
           ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
@@ -420,7 +371,6 @@ function drawTerrainTile(terrain, x, y, px, py) {
         }
       }
 
-      // Caminho previsto
       if (previewPath.length > 0) {
         ctx.strokeStyle = '#fde047';
         ctx.lineWidth = 3;
@@ -433,7 +383,6 @@ function drawTerrainTile(terrain, x, y, px, py) {
         ctx.lineWidth = 1;
       }
 
-      // Personagem
       const cx = (player.x + 0.5) * TILE_SIZE;
       const cy = (player.y + 0.5) * TILE_SIZE;
       ctx.fillStyle = player.temCavalo ? '#f59e0b' : '#ef4444';
