@@ -56,19 +56,30 @@
   }
 
   function startBattleFromMap(enemyInfo) {
-    const hero = getActiveHero();
-    const payload = {
-      hero,
-      enemy: enemyInfo || { name: 'Bando de Saqueadores', troops: 14, tier: 1 },
-      seed: (hero.seed + Math.floor(Math.random() * 999)) >>> 0,
-      startedAt: new Date().toISOString(),
-    };
-    try {
-      localStorage.setItem(PENDING_BATTLE_KEY, JSON.stringify(payload));
-    } catch {}
-    window.location.href = `./index.html?seed=${encodeURIComponent(payload.seed)}`;
-  }
+  const hero = getActiveHero();
+  const baseSeed = (Number(hero.seed) >>> 0) || 20261223;
+  const encounterId = (enemyInfo && enemyInfo.id) || 'band-1';
+  const battleSeed = ((baseSeed ^ (encounterId.split('').reduce((a, c) => ((a << 5) - a + c.charCodeAt(0)) | 0, 0) >>> 0)) >>> 0) || 1;
 
+  const payload = {
+    roomCode: hero.roomCode || null,
+    encounterId,
+    hero,
+    enemy: enemyInfo || { id: encounterId, name: 'Bando de Saqueadores', troops: 14, tier: 1 },
+    seed: battleSeed,
+    worldSeed: baseSeed,
+    startedAt: new Date().toISOString(),
+  };
+
+  try {
+    localStorage.setItem(PENDING_BATTLE_KEY, JSON.stringify(payload));
+  } catch {}
+
+  const qs = new URLSearchParams({ seed: String(battleSeed) });
+  if (hero.roomCode) qs.set('sala', hero.roomCode);
+  window.location.href = `./index.html?${qs.toString()}`;
+}
+  
   function consumePendingBattle() {
     const data = safeParse(localStorage.getItem(PENDING_BATTLE_KEY));
     return data || null;
